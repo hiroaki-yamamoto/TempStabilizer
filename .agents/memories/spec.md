@@ -197,6 +197,8 @@ All three buildings inherit from a shared abstract base `ThingDef` (`TempStabili
 | **`passability`** | `PassThroughOnly` | `Standable` | `Standable` |
 | **`pathCost`** | `30` (same path cost as walking through a normal passable building such as vanilla `Heater`) | `0` | `0` |
 | **`building.isEdifice`** | `true` | `false` | `false` |
+| **`building.isAttachment`** | `false` | `true` | `false` |
+| **`placeWorkers`** | `PlaceWorker_TempStabilizer` | `PlaceWorker_TempStabilizer`, `Placeworker_AttachedToWall` | `PlaceWorker_TempStabilizer` |
 | **`altitudeLayer`** | `Building` | `BuildingOnTop` | `FloorEmplacement` |
 | **`fillPercent`** | `0.40` | `0.15` | `0.0` |
 | **`clearBuildingArea`** | `true` | `false` | `false` |
@@ -204,7 +206,7 @@ All three buildings inherit from a shared abstract base `ThingDef` (`TempStabili
 | **`disabledTexPath`** | `.../TempStabilizer_Stand_Disabled` | `.../TempStabilizer_Wall_Disabled` | `.../TempStabilizer_Floor_Disabled` |
 
 > [!NOTE]
-> For **Wall-mounted** (`TempStabilizer_Wall`), `isEdifice = false` and `passability = Standable` (`pathCost = 0`) allow placement on an indoor cell (either adjacent to a wall with directional offset toward the wall behind it, or overlapping non-edifice space without blocking pawn movement). See Section 5 for placement validation rules.
+> For **Wall-mounted** (`TempStabilizer_Wall`), `isEdifice = false`, `isAttachment = true`, and `passability = Standable` (`pathCost = 0`) allow placement on an indoor cell attached against an adjacent supporting wall (`loc + rot.FacingCell`), overlapping non-edifice space without blocking pawn movement. See Section 5 for placement validation rules.
 
 ---
 
@@ -223,7 +225,10 @@ When placing any of the three building variants at `(loc, rot)` on `map`:
 4. **Duplicate Stabilizer / Edifice Collision:**
    - Stand-mounted follows standard edifice occupancy (`isEdifice = true`).
    - Wall-mounted and Floor-mounted (`isEdifice = false`) must still reject placing another `TempStabilizer` of the same variant (or overlapping wall-mounted/floor-mounted unit in the same cell with the same layer) so identical units cannot be stacked invisibly on one tile.
-   - *Design decision for Wall-mounted:* Because `req.md` specifies that all three types are rotatable, passable (`pathCost = 0` for non-stand), and strictly require indoor placement regardless of terrain/flooring, `TempStabilizer_Wall` is placed on an indoor tile and visually oriented via `rot`; if a supporting wall check on the rear cell (`loc - rot.FacingCell`) is desired, note that `req.md` does not mandate wall-adjacency on placement—it mandates indoor-only placement and invalidation when the region becomes outdoors due to events like wall destruction. Therefore, `PlaceWorker_TempStabilizer` enforces **indoor-only placement** uniformly across all three types without adding an unrequested wall-adjacency failure condition.
+5. **Wall-Side Requirement for Wall-Mounted (`TempStabilizer_Wall`):**
+   - In addition to the common indoor-only and duplicate-cell rules enforced by `PlaceWorker_TempStabilizer`, `TempStabilizer_Wall` sets `<isAttachment>true</isAttachment>` and attaches RimWorld's built-in `Placeworker_AttachedToWall`.
+   - Placement is allowed only when `loc + rot.FacingCell` contains a supporting wall or natural rock (`supportsWallAttachments == true` and `Fillage == FillCategory.Full`) and no other wall attachment occupies the same `(loc, rot)` face.
+   - `Designator_Place` automatically snaps `rot` toward an adjacent wall during placement, `TempStabilizer_Wall` directional textures (`_north`, `_east`, `_south`, `_west`) align against the corresponding wall side (`loc + rot.FacingCell`), and wall power conduits connect through the attached wall.
 
 ### 5.2 Region / Room Overlay (`DrawGhost`)
 - Implemented in `PlaceWorker_TempStabilizer.DrawGhost(ThingDef def, IntVec3 center, Rot4 rot, Color ghostCol, Thing? thing = null)`:
@@ -432,6 +437,7 @@ Per project coding rules (`general/SKILL.md`):
     - Multi-stabilizer room conflict resolution and thread-safety stress tests.
 - **In-Game Integration Verification (RimWorld 1.7):**
   - Placement allowed indoors on raw rock, soil, water, and constructed floors; rejected outdoors.
+  - Wall-mounted placement allowed only indoors against a supporting wall side (`loc + rot.FacingCell`); rejected away from walls or against non-supporting objects (doors/furniture).
   - Region/room overlay visible during placement and selection.
   - Passability & pathCost verification across all 3 variants (`Stand` incurs path cost; `Wall` and `Floor` have zero path cost).
   - Wall destruction causing outdoor exposure -> immediate operation stop & disabled texture switch; wall reconstruction -> operation resume, normal texture switch, immediate temperature transition.
@@ -442,7 +448,7 @@ Per project coding rules (`general/SKILL.md`):
 
 ## 10. Acceptance Criteria Summary
 
-1. All 3 variants (`Stand`, `Wall`, `Floor`) are `1x1`, rotatable, passable (only `Stand` incurs normal building path cost), stuffable (`Stony` & `Metallic`), require `1` Advanced Component, unlocked by `Air conditioning`, categorized under `Temperature`, and placeable anywhere indoors regardless of terrain or flooring.
+1. All 3 variants (`Stand`, `Wall`, `Floor`) are `1x1`, rotatable, passable (only `Stand` incurs normal building path cost), stuffable (`Stony` & `Metallic`), require `1` Advanced Component, unlocked by `Air conditioning`, categorized under `Temperature`, and placeable anywhere indoors regardless of terrain or flooring (with `Wall` additionally restricted to mounting against a supporting wall side).
 2. Selecting or placing any variant highlights its containing room/region just like vanilla HVAC devices.
 3. Only the two custom Gizmos (`Set room temperature`, `Room temperature stabilization`) appear alongside standard non-temperature building Gizmos; vanilla `±1°C` / `±10°C` Gizmos are excluded.
 4. `Temperature Stabilization` research (`Spacer`, cost `800`, prerequisite `Air conditioning`) unlocks the stabilization toggle, which defaults to `OFF` & disabled beforehand and `ON` & enabled afterward.

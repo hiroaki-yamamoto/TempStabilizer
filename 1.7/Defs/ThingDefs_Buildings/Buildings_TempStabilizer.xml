@@ -91,7 +91,11 @@
     <clearBuildingArea>false</clearBuildingArea>
     <building>
       <isEdifice>false</isEdifice>
+      <isAttachment>true</isAttachment>
     </building>
+    <placeWorkers>
+      <li>Placeworker_AttachedToWall</li>
+    </placeWorkers>
     <graphicData>
       <texPath>Things/Building/TempStabilizer/TempStabilizer_Wall</texPath>
       <graphicClass>Graphic_Multi</graphicClass>

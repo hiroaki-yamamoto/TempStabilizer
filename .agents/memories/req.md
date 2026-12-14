@@ -31,6 +31,7 @@ This project aims to create a building mod for RimWorld that achieves temporal u
 - All building types are rotatable.
 - All building types can only be placed indoors.
   - As long as the location is indoors, the presence or type of floor foundation (terrain) and the presence or type of flooring are ignored.
+  - In addition, the wall-mounted type can only be placed on the side of a wall.
 - The construction material for the buildings can be chosen from stone blocks or metals.
   - However, all types commonly require 1 Advanced Component.
 - The buildings are categorized under "Temperature".
