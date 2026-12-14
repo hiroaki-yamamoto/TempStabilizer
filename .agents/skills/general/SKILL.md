@@ -22,5 +22,3 @@ description: |
 5. The code must be well-tested.
 6. Design the code assuming it will run in a multi-threaded environment.
   (iow. The code must be thread-safe.)
-7. If `.editorconfig` is provided, and `max_line_length` is specified for
-  the file (unless the file is binary), wrap words to follow the field.
