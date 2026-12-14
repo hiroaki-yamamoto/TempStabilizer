@@ -22,4 +22,9 @@
   <TempStabilizer_ModeOn>ON</TempStabilizer_ModeOn>
   <TempStabilizer_ModeOff>OFF</TempStabilizer_ModeOff>
   <TempStabilizer_InspectDisabledOutdoors>停止中: 部屋が屋外に開放されています</TempStabilizer_InspectDisabledOutdoors>
+
+  <!-- Region Change Reset Letter -->
+  <TempStabilizer_ResetLetterLabel>温度安定装置の設定温度リセット</TempStabilizer_ResetLetterLabel>
+  <TempStabilizer_ResetLetterText>壁の破壊などによって部屋（リージョン）が変化し、複数の温度安定装置が同一の部屋にある状態になりました。設定温度の競合を防ぐため、以下の建物の目標温度を {0} にリセットしました。\n\n{1}</TempStabilizer_ResetLetterText>
+  <TempStabilizer_ResetLetterBuildingEntry>・{0}（座標: {1}, {2}）</TempStabilizer_ResetLetterBuildingEntry>
 </LanguageData>

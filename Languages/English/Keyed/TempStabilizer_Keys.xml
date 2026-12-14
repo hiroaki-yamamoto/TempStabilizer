@@ -22,4 +22,9 @@
   <TempStabilizer_ModeOn>ON</TempStabilizer_ModeOn>
   <TempStabilizer_ModeOff>OFF</TempStabilizer_ModeOff>
   <TempStabilizer_InspectDisabledOutdoors>Disabled: Room is exposed to outdoors</TempStabilizer_InspectDisabledOutdoors>
+
+  <!-- Region Change Reset Letter -->
+  <TempStabilizer_ResetLetterLabel>Stabilizer temperature reset</TempStabilizer_ResetLetterLabel>
+  <TempStabilizer_ResetLetterText>A room change (such as a destroyed or constructed wall) placed multiple temperature stabilizers into the same room. To prevent conflicting targets, the target temperature of the following buildings has been reset to {0}:\n\n{1}</TempStabilizer_ResetLetterText>
+  <TempStabilizer_ResetLetterBuildingEntry>- {0} (Position: {1}, {2})</TempStabilizer_ResetLetterBuildingEntry>
 </LanguageData>

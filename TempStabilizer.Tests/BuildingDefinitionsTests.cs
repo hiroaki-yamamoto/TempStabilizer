@@ -149,5 +149,27 @@ namespace TempStabilizer.Tests
         }
       }
     }
+
+    [Theory]
+    [InlineData("English")]
+    [InlineData("Japanese")]
+    [InlineData("ChineseTraditional")]
+    public void KeyedTranslations_ContainRegionResetLetterKeys(string language)
+    {
+      _ = LoadBuildingDefs(out string modRoot);
+      string keysPath = Path.Combine(
+        modRoot,
+        "Languages",
+        language,
+        "Keyed",
+        "TempStabilizer_Keys.xml");
+      Assert.True(File.Exists(keysPath), $"Missing keys file: {keysPath}");
+
+      XDocument doc = XDocument.Load(keysPath);
+      XElement root = doc.Root!;
+      Assert.NotNull(root.Element("TempStabilizer_ResetLetterLabel"));
+      Assert.NotNull(root.Element("TempStabilizer_ResetLetterText"));
+      Assert.NotNull(root.Element("TempStabilizer_ResetLetterBuildingEntry"));
+    }
   }
 }

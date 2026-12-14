@@ -22,4 +22,9 @@
   <TempStabilizer_ModeOn>開啟</TempStabilizer_ModeOn>
   <TempStabilizer_ModeOff>關閉</TempStabilizer_ModeOff>
   <TempStabilizer_InspectDisabledOutdoors>已停用：空間暴露於室外</TempStabilizer_InspectDisabledOutdoors>
+
+  <!-- Region Change Reset Letter -->
+  <TempStabilizer_ResetLetterLabel>溫度穩定器設定溫度重設</TempStabilizer_ResetLetterLabel>
+  <TempStabilizer_ResetLetterText>由於牆壁破壞等原因導致房間（區域）發生變化，使多台溫度穩定器處於同一房間內。為避免設定溫度衝突，已將下列建築的目標溫度重設為 {0}：\n\n{1}</TempStabilizer_ResetLetterText>
+  <TempStabilizer_ResetLetterBuildingEntry>・{0}（座標：{1}, {2}）</TempStabilizer_ResetLetterBuildingEntry>
 </LanguageData>

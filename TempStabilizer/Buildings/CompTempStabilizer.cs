@@ -25,7 +25,10 @@ namespace TempStabilizer.Buildings
     private readonly TemperatureControlModel _model = new TemperatureControlModel();
     private CompPowerTrader? _powerTrader;
     private int _lastRoomId = -1;
+    private int _lastIndoorRoomId = -1;
     private bool _lastIsIndoors = true;
+    private bool _awaitingInitialRoomAfterLoad;
+    private bool _isSpawnInitialized;
     private int _lastThermalTick;
 
     /// <summary>
@@ -53,6 +56,44 @@ namespace TempStabilizer.Buildings
     /// Gets the current configured target temperature in degrees Celsius.
     /// </summary>
     public float TargetTemperature => _model.TargetTemperature;
+
+    internal int LastIndoorRoomId => _lastIndoorRoomId;
+
+    internal bool AwaitingInitialRoomAfterLoad => _awaitingInitialRoomAfterLoad;
+
+    internal bool IsSpawnInitialized => _isSpawnInitialized;
+
+    internal void SetLastIndoorRoomId(int roomId)
+    {
+      _lastIndoorRoomId = roomId;
+      _awaitingInitialRoomAfterLoad = false;
+    }
+
+    internal Room? GetCurrentIndoorRoom()
+    {
+      if (parent == null
+        || !parent.Spawned
+        || parent.Map == null
+        || !parent.Position.InBounds(parent.Map)) {
+        return null;
+      }
+      Room? room = parent.Position.GetRoom(parent.Map);
+      return room != null && !room.UsesOutdoorTemperature ? room : null;
+    }
+
+    internal void ApplySynchronizedTargetTemperature(
+      float newTemperature,
+      long sequenceNumber)
+    {
+      _model.SetTargetTemperature(newTemperature, sequenceNumber);
+    }
+
+    internal void ResetTargetTemperatureToDefault()
+    {
+      _model.SetTargetTemperature(
+        Props.defaultTargetTemperature,
+        StabilizationSequence.Next());
+    }
 
     /// <summary>
     /// Captures a thread-safe snapshot of the current model state.
@@ -111,15 +152,38 @@ namespace TempStabilizer.Buildings
       _powerTrader = parent.GetComp<CompPowerTrader>();
       _lastRoomId = -1;
       _lastThermalTick = Find.TickManager?.TicksGame ?? 0;
+      _isSpawnInitialized = false;
 
-      if (!respawningAfterLoad) {
+      // Resolve current room before registering so any dirty region rebuild
+      // completes for existing units before this unit is tracked.
+      Room? indoorRoom = GetCurrentIndoorRoom();
+      RoomStabilizationTracker? tracker =
+        parent.Map?.GetComponent<RoomStabilizationTracker>();
+
+      if (respawningAfterLoad) {
+        if (indoorRoom != null
+          && (parent.Map?.regionAndRoomUpdater?.Enabled ?? true)) {
+          _lastIndoorRoomId = indoorRoom.ID;
+          _awaitingInitialRoomAfterLoad = false;
+        } else {
+          _lastIndoorRoomId = -1;
+          _awaitingInitialRoomAfterLoad = true;
+        }
+      } else {
+        _awaitingInitialRoomAfterLoad = false;
         _model.SetTargetTemperature(
           _model.TargetTemperature,
           StabilizationSequence.Next());
+        if (indoorRoom != null) {
+          tracker?.SyncNewPlacementInRoom(this, indoorRoom);
+          _lastIndoorRoomId = indoorRoom.ID;
+        } else {
+          _lastIndoorRoomId = -1;
+        }
       }
 
-      parent.Map?.GetComponent<RoomStabilizationTracker>()?.TrackStabilizer(
-        this);
+      _isSpawnInitialized = true;
+      tracker?.TrackStabilizer(this);
       EvaluateEnvironment(forceImmediate: !respawningAfterLoad);
     }
 
@@ -128,6 +192,7 @@ namespace TempStabilizer.Buildings
     /// </summary>
     public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish)
     {
+      _isSpawnInitialized = false;
       map?.GetComponent<RoomStabilizationTracker>()?.UntrackStabilizer(this);
       base.PostDeSpawn(map, mode);
     }
@@ -220,6 +285,7 @@ namespace TempStabilizer.Buildings
       RoomStabilizationTracker? tracker =
         parent.Map.GetComponent<RoomStabilizationTracker>();
       if (tracker != null) {
+        tracker.UpdateAllRoomRegistration(this, indoors ? roomId : null);
         bool active = _model.IsStabilizationActive(researched);
         tracker.UpdateRoomRegistration(this, active ? roomId : null);
         if (active && (roomChanged || forceImmediate)) {
@@ -229,14 +295,22 @@ namespace TempStabilizer.Buildings
     }
 
     /// <summary>
-    /// Applies a confirmed target temperature from the UI dialog.
+    /// Applies a confirmed target temperature from the UI dialog to this unit
+    /// and all other TempStabilizer units sharing the same indoor room.
     /// </summary>
     /// <param name="newTemperature">Clamped target temperature in Celsius.</param>
     public void SetTargetTemperatureFromUI(float newTemperature)
     {
-      _model.SetTargetTemperature(
-        newTemperature,
-        StabilizationSequence.Next());
+      float clamped = StabilizationCalculator.ClampTemperature(newTemperature);
+      Room? indoorRoom = GetCurrentIndoorRoom();
+      RoomStabilizationTracker? tracker =
+        parent?.Map?.GetComponent<RoomStabilizationTracker>();
+      if (indoorRoom != null && tracker != null) {
+        tracker.ApplyTargetTemperatureToRoom(indoorRoom, clamped, this);
+        return;
+      }
+
+      _model.SetTargetTemperature(clamped, StabilizationSequence.Next());
       EvaluateEnvironment(forceImmediate: true);
     }
 
