@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <!-- Placement errors -->
+  <TempStabilizer_MustBeIndoors>Must be placed indoors.</TempStabilizer_MustBeIndoors>
+  <TempStabilizer_AlreadyInCell>Another temperature stabilizer already occupies this layer in this cell.</TempStabilizer_AlreadyInCell>
+
+  <!-- Gizmos -->
+  <TempStabilizer_SetRoomTempLabel>Set room temperature</TempStabilizer_SetRoomTempLabel>
+  <TempStabilizer_SetRoomTempDesc>Open the Set Temperature dialog to configure the target room temperature (-273°C to 2000°C).</TempStabilizer_SetRoomTempDesc>
+  <TempStabilizer_StabilizeLabel>Room temperature stabilization</TempStabilizer_StabilizeLabel>
+  <TempStabilizer_StabilizeDesc>When enabled (1500W), immediately transitions indoor temperature to the target and holds it constant. When disabled (50W), operates at standard cooler/heater rates.</TempStabilizer_StabilizeDesc>
+  <TempStabilizer_RequiresResearch>Requires research: Temperature Stabilization</TempStabilizer_RequiresResearch>
+
+  <!-- Set Temperature Dialog -->
+  <TempStabilizer_DialogTitle>Set Temperature</TempStabilizer_DialogTitle>
+  <TempStabilizer_DialogClose>Close</TempStabilizer_DialogClose>
+  <TempStabilizer_DialogReset>Reset</TempStabilizer_DialogReset>
+
+  <!-- Inspect Pane -->
+  <TempStabilizer_InspectTargetTemp>Target temperature: {0}</TempStabilizer_InspectTargetTemp>
+  <TempStabilizer_InspectMode>Room temperature stabilization: {0}</TempStabilizer_InspectMode>
+  <TempStabilizer_ModeOn>ON</TempStabilizer_ModeOn>
+  <TempStabilizer_ModeOff>OFF</TempStabilizer_ModeOff>
+  <TempStabilizer_InspectDisabledOutdoors>Disabled: Room is exposed to outdoors</TempStabilizer_InspectDisabledOutdoors>
+</LanguageData>

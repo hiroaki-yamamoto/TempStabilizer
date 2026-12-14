@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <!-- Placement errors -->
+  <TempStabilizer_MustBeIndoors>屋内にのみ設置できます。</TempStabilizer_MustBeIndoors>
+  <TempStabilizer_AlreadyInCell>このマスの同じレイヤーには既に別の温度安定装置が設置されています。</TempStabilizer_AlreadyInCell>
+
+  <!-- Gizmos -->
+  <TempStabilizer_SetRoomTempLabel>室温を設定</TempStabilizer_SetRoomTempLabel>
+  <TempStabilizer_SetRoomTempDesc>温度設定ダイアログを開き、目標室温（-273°C〜2000°C）を設定します。</TempStabilizer_SetRoomTempDesc>
+  <TempStabilizer_StabilizeLabel>室温の安定化</TempStabilizer_StabilizeLabel>
+  <TempStabilizer_StabilizeDesc>ON（1500W）にすると即座に目標温度へ移行し、室温を一定に保ちます。OFF（50W）時は通常の冷暖房機と同じ速度で動作します。</TempStabilizer_StabilizeDesc>
+  <TempStabilizer_RequiresResearch>研究が必要: 温度安定化</TempStabilizer_RequiresResearch>
+
+  <!-- Set Temperature Dialog -->
+  <TempStabilizer_DialogTitle>温度設定</TempStabilizer_DialogTitle>
+  <TempStabilizer_DialogClose>閉じる</TempStabilizer_DialogClose>
+  <TempStabilizer_DialogReset>リセット</TempStabilizer_DialogReset>
+
+  <!-- Inspect Pane -->
+  <TempStabilizer_InspectTargetTemp>目標温度: {0}</TempStabilizer_InspectTargetTemp>
+  <TempStabilizer_InspectMode>室温の安定化: {0}</TempStabilizer_InspectMode>
+  <TempStabilizer_ModeOn>ON</TempStabilizer_ModeOn>
+  <TempStabilizer_ModeOff>OFF</TempStabilizer_ModeOff>
+  <TempStabilizer_InspectDisabledOutdoors>停止中: 部屋が屋外に開放されています</TempStabilizer_InspectDisabledOutdoors>
+</LanguageData>

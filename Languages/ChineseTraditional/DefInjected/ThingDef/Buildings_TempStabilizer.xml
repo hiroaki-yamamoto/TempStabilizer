@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <TempStabilizer_Stand.label>立式溫度穩定器</TempStabilizer_Stand.label>
+  <TempStabilizer_Stand.description>可同時進行室內製冷與製暖的獨立立式空調設備。完成「溫度穩定化」研究後，可立即鎖定並維持恆定室溫。</TempStabilizer_Stand.description>
+
+  <TempStabilizer_Wall.label>壁掛式溫度穩定器</TempStabilizer_Wall.label>
+  <TempStabilizer_Wall.description>可同時進行室內製冷與製暖的壁掛式緊湊空調設備，不會阻礙人員通行。完成「溫度穩定化」研究後，可立即鎖定並維持恆定室溫。</TempStabilizer_Wall.description>
+
+  <TempStabilizer_Floor.label>地板嵌入式溫度穩定器</TempStabilizer_Floor.label>
+  <TempStabilizer_Floor.description>可同時進行室內製冷與製暖的地板嵌入式空調設備，通行毫無移動懲罰。完成「溫度穩定化」研究後，可立即鎖定並維持恆定室溫。</TempStabilizer_Floor.description>
+</LanguageData>

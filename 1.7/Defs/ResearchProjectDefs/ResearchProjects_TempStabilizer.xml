@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ResearchProjectDef>
+    <defName>TempStabilizer_TemperatureStabilization</defName>
+    <label>temperature stabilization</label>
+    <description>Unlocks Room Temperature Stabilization mode on Temperature Stabilizer units, allowing them to transition indoor room temperature immediately to the target temperature and keep it temporally uniform at 1500W.</description>
+    <baseCost>800</baseCost>
+    <techLevel>Spacer</techLevel>
+    <prerequisites>
+      <li>AirConditioning</li>
+    </prerequisites>
+    <researchViewX>10.50</researchViewX>
+    <researchViewY>4.40</researchViewY>
+  </ResearchProjectDef>
+</Defs>

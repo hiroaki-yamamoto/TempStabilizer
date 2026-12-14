@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <TempStabilizer_TemperatureStabilization.label>温度安定化</TempStabilizer_TemperatureStabilization.label>
+  <TempStabilizer_TemperatureStabilization.description>温度安定装置の「室温の安定化」モードを解放します。1500Wの電力で室温を即座に目標温度へ移行し、時間的に一定に保ちます。</TempStabilizer_TemperatureStabilization.description>
+</LanguageData>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <!-- Placement errors -->
+  <TempStabilizer_MustBeIndoors>必須放置在室內。</TempStabilizer_MustBeIndoors>
+  <TempStabilizer_AlreadyInCell>此格位相同圖層已存在另一台溫度穩定器。</TempStabilizer_AlreadyInCell>
+
+  <!-- Gizmos -->
+  <TempStabilizer_SetRoomTempLabel>設定室內溫度</TempStabilizer_SetRoomTempLabel>
+  <TempStabilizer_SetRoomTempDesc>開啟設定溫度對話框以調整目標室內溫度（-273°C 至 2000°C）。</TempStabilizer_SetRoomTempDesc>
+  <TempStabilizer_StabilizeLabel>室內溫度穩定化</TempStabilizer_StabilizeLabel>
+  <TempStabilizer_StabilizeDesc>開啟時（1500W）立即將室內溫度切換至目標溫度並維持恆定；關閉時（50W）以一般冷暖氣機速率運作。</TempStabilizer_StabilizeDesc>
+  <TempStabilizer_RequiresResearch>需要研究：溫度穩定化</TempStabilizer_RequiresResearch>
+
+  <!-- Set Temperature Dialog -->
+  <TempStabilizer_DialogTitle>設定溫度</TempStabilizer_DialogTitle>
+  <TempStabilizer_DialogClose>關閉</TempStabilizer_DialogClose>
+  <TempStabilizer_DialogReset>重設</TempStabilizer_DialogReset>
+
+  <!-- Inspect Pane -->
+  <TempStabilizer_InspectTargetTemp>目標溫度：{0}</TempStabilizer_InspectTargetTemp>
+  <TempStabilizer_InspectMode>室內溫度穩定化：{0}</TempStabilizer_InspectMode>
+  <TempStabilizer_ModeOn>開啟</TempStabilizer_ModeOn>
+  <TempStabilizer_ModeOff>關閉</TempStabilizer_ModeOff>
+  <TempStabilizer_InspectDisabledOutdoors>已停用：空間暴露於室外</TempStabilizer_InspectDisabledOutdoors>
+</LanguageData>

@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <ThingDef Name="TempStabilizer_Base" ParentName="BuildingBase" Abstract="True">
+    <thingClass>TempStabilizer.Buildings.Building_TempStabilizer</thingClass>
+    <category>Building</category>
+    <size>(1,1)</size>
+    <rotatable>true</rotatable>
+    <selectable>true</selectable>
+    <designationCategory>Temperature</designationCategory>
+    <terrainAffordanceNeeded Inherit="False" />
+    <drawPlaceWorkersWhileSelected>true</drawPlaceWorkersWhileSelected>
+    <tickerType>Normal</tickerType>
+    <stuffCategories>
+      <li>Stony</li>
+      <li>Metallic</li>
+    </stuffCategories>
+    <costStuffCount>50</costStuffCount>
+    <costList>
+      <ComponentSpacer>1</ComponentSpacer>
+    </costList>
+    <researchPrerequisites>
+      <li>AirConditioning</li>
+    </researchPrerequisites>
+    <placeWorkers>
+      <li>TempStabilizer.PlaceWorkers.PlaceWorker_TempStabilizer</li>
+    </placeWorkers>
+    <statBases>
+      <MaxHitPoints>100</MaxHitPoints>
+      <WorkToBuild>1200</WorkToBuild>
+      <Flammability>0.2</Flammability>
+      <Mass>12</Mass>
+      <Beauty>-2</Beauty>
+    </statBases>
+    <building>
+      <canPlaceOverWall>false</canPlaceOverWall>
+      <ai_chillDestination>false</ai_chillDestination>
+    </building>
+    <comps>
+      <li Class="CompProperties_Power">
+        <compClass>CompPowerTrader</compClass>
+        <basePowerConsumption>50</basePowerConsumption>
+        <shortCircuitInRain>false</shortCircuitInRain>
+      </li>
+      <li Class="CompProperties_Flickable" />
+    </comps>
+  </ThingDef>
+
+  <ThingDef ParentName="TempStabilizer_Base">
+    <defName>TempStabilizer_Stand</defName>
+    <label>stand-mounted temperature stabilizer</label>
+    <description>A freestanding indoor HVAC unit capable of both heating and cooling a room. Once Temperature Stabilization is researched, it can lock indoor temperature at the configured target.</description>
+    <passability>PassThroughOnly</passability>
+    <pathCost>30</pathCost>
+    <altitudeLayer>Building</altitudeLayer>
+    <fillPercent>0.40</fillPercent>
+    <clearBuildingArea>true</clearBuildingArea>
+    <building>
+      <isEdifice>true</isEdifice>
+    </building>
+    <graphicData>
+      <texPath>Things/Building/TempStabilizer/TempStabilizer_Stand</texPath>
+      <graphicClass>Graphic_Multi</graphicClass>
+      <shaderType>CutoutComplex</shaderType>
+      <drawSize>(1,1)</drawSize>
+      <shadowData>
+        <volume>(0.5,0.4,0.5)</volume>
+        <offset>(0,0,-0.1)</offset>
+      </shadowData>
+    </graphicData>
+    <comps>
+      <li Class="TempStabilizer.Buildings.CompProperties_TempStabilizer">
+        <defaultTargetTemperature>21</defaultTargetTemperature>
+        <minTargetTemperature>-273</minTargetTemperature>
+        <maxTargetTemperature>2000</maxTargetTemperature>
+        <basePowerConsumption>50</basePowerConsumption>
+        <stabilizationPowerConsumption>1500</stabilizationPowerConsumption>
+        <energyPerSecond>21</energyPerSecond>
+        <disabledTexPath>Things/Building/TempStabilizer/TempStabilizer_Stand_Disabled</disabledTexPath>
+      </li>
+    </comps>
+  </ThingDef>
+
+  <ThingDef ParentName="TempStabilizer_Base">
+    <defName>TempStabilizer_Wall</defName>
+    <label>wall-mounted temperature stabilizer</label>
+    <description>A compact wall-oriented indoor HVAC unit capable of both heating and cooling a room without impeding pawn movement. Once Temperature Stabilization is researched, it can lock indoor temperature at the configured target.</description>
+    <passability>Standable</passability>
+    <pathCost>0</pathCost>
+    <altitudeLayer>BuildingOnTop</altitudeLayer>
+    <fillPercent>0.15</fillPercent>
+    <clearBuildingArea>false</clearBuildingArea>
+    <building>
+      <isEdifice>false</isEdifice>
+    </building>
+    <graphicData>
+      <texPath>Things/Building/TempStabilizer/TempStabilizer_Wall</texPath>
+      <graphicClass>Graphic_Multi</graphicClass>
+      <shaderType>CutoutComplex</shaderType>
+      <drawSize>(1,1)</drawSize>
+    </graphicData>
+    <comps>
+      <li Class="TempStabilizer.Buildings.CompProperties_TempStabilizer">
+        <defaultTargetTemperature>21</defaultTargetTemperature>
+        <minTargetTemperature>-273</minTargetTemperature>
+        <maxTargetTemperature>2000</maxTargetTemperature>
+        <basePowerConsumption>50</basePowerConsumption>
+        <stabilizationPowerConsumption>1500</stabilizationPowerConsumption>
+        <energyPerSecond>21</energyPerSecond>
+        <disabledTexPath>Things/Building/TempStabilizer/TempStabilizer_Wall_Disabled</disabledTexPath>
+      </li>
+    </comps>
+  </ThingDef>
+
+  <ThingDef ParentName="TempStabilizer_Base">
+    <defName>TempStabilizer_Floor</defName>
+    <label>floor-mounted temperature stabilizer</label>
+    <description>A flush floor-mounted indoor HVAC grille capable of both heating and cooling a room with zero movement penalty. Once Temperature Stabilization is researched, it can lock indoor temperature at the configured target.</description>
+    <passability>Standable</passability>
+    <pathCost>0</pathCost>
+    <altitudeLayer>FloorEmplacement</altitudeLayer>
+    <fillPercent>0.0</fillPercent>
+    <clearBuildingArea>false</clearBuildingArea>
+    <building>
+      <isEdifice>false</isEdifice>
+    </building>
+    <graphicData>
+      <texPath>Things/Building/TempStabilizer/TempStabilizer_Floor</texPath>
+      <graphicClass>Graphic_Multi</graphicClass>
+      <shaderType>CutoutComplex</shaderType>
+      <drawSize>(1,1)</drawSize>
+    </graphicData>
+    <comps>
+      <li Class="TempStabilizer.Buildings.CompProperties_TempStabilizer">
+        <defaultTargetTemperature>21</defaultTargetTemperature>
+        <minTargetTemperature>-273</minTargetTemperature>
+        <maxTargetTemperature>2000</maxTargetTemperature>
+        <basePowerConsumption>50</basePowerConsumption>
+        <stabilizationPowerConsumption>1500</stabilizationPowerConsumption>
+        <energyPerSecond>21</energyPerSecond>
+        <disabledTexPath>Things/Building/TempStabilizer/TempStabilizer_Floor_Disabled</disabledTexPath>
+      </li>
+    </comps>
+  </ThingDef>
+</Defs>

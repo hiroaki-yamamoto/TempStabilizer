@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <TempStabilizer_Stand.label>スタンド型温度安定装置</TempStabilizer_Stand.label>
+  <TempStabilizer_Stand.description>屋内の冷房と暖房の両方に対応した自立型空調ユニット。「温度安定化」を研究すると、室温を即座に固定して一定に保つことができます。</TempStabilizer_Stand.description>
+
+  <TempStabilizer_Wall.label>壁掛け型温度安定装置</TempStabilizer_Wall.label>
+  <TempStabilizer_Wall.description>通行を妨げずに屋内の冷暖房を行う小型の壁掛け式空調ユニット。「温度安定化」を研究すると、室温を即座に固定して一定に保つことができます。</TempStabilizer_Wall.description>
+
+  <TempStabilizer_Floor.label>床埋め込み型温度安定装置</TempStabilizer_Floor.label>
+  <TempStabilizer_Floor.description>移動コストなしで屋内の冷暖房を行う床埋め込み式の空調ユニット。「温度安定化」を研究すると、室温を即座に固定して一定に保つことができます。</TempStabilizer_Floor.description>
+</LanguageData>

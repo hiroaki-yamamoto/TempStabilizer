@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <TempStabilizer_TemperatureStabilization.label>溫度穩定化</TempStabilizer_TemperatureStabilization.label>
+  <TempStabilizer_TemperatureStabilization.description>解鎖溫度穩定器的「室內溫度穩定化」模式，消耗 1500W 電力即可立即將室內溫度轉換為目標溫度並永久保持恆定。</TempStabilizer_TemperatureStabilization.description>
+</LanguageData>
