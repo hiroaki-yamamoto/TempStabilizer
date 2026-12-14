@@ -2,7 +2,10 @@
 <ModMetaData>
   <packageId>hiroakiyamamoto.tempstabilizer</packageId>
   <name>TempStabilizer</name>
-  <author>Hiroaki Yamamoto</author>
+  <authors>
+    <li>Hiroaki Yamamoto</li>
+    <li>Gemini</li>
+  </authors>
   <supportedVersions>
     <li>1.7</li>
   </supportedVersions>
