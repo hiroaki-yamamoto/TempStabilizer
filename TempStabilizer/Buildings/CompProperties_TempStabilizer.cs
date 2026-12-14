@@ -56,5 +56,19 @@ namespace TempStabilizer.Buildings
     {
       compClass = typeof(CompTempStabilizer);
     }
+
+    /// <summary>
+    /// Creates an immutable domain configuration snapshot from these XML properties.
+    /// </summary>
+    /// <returns>An immutable <see cref="TemperatureControlConfig"/> instance.</returns>
+    public TemperatureControlConfig ToConfig()
+    {
+      return new TemperatureControlConfig(
+        defaultTargetTemperature,
+        minTargetTemperature,
+        maxTargetTemperature,
+        basePowerConsumption,
+        stabilizationPowerConsumption);
+    }
   }
 }

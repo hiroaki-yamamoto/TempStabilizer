@@ -40,11 +40,39 @@ namespace TempStabilizer.Core
   }
 
   /// <summary>
+  /// Immutable configuration bounds and power profile for a temperature stabilizer.
+  /// </summary>
+  /// <param name="DefaultTargetTemperature">Default target temperature in Celsius.</param>
+  /// <param name="MinTargetTemperature">Minimum allowed target temperature in Celsius.</param>
+  /// <param name="MaxTargetTemperature">Maximum allowed target temperature in Celsius.</param>
+  /// <param name="BasePowerConsumption">Power draw in watts when stabilization is OFF.</param>
+  /// <param name="StabilizationPowerConsumption">Power draw in watts when stabilization is ON.</param>
+  public readonly record struct TemperatureControlConfig(
+    float DefaultTargetTemperature,
+    float MinTargetTemperature,
+    float MaxTargetTemperature,
+    float BasePowerConsumption,
+    float StabilizationPowerConsumption)
+  {
+    /// <summary>
+    /// Standard configuration using <see cref="TemperatureControlConstants"/>.
+    /// </summary>
+    public static readonly TemperatureControlConfig Default =
+      new TemperatureControlConfig(
+        TemperatureControlConstants.DefaultTargetTemperature,
+        TemperatureControlConstants.MinTargetTemperature,
+        TemperatureControlConstants.MaxTargetTemperature,
+        TemperatureControlConstants.BasePowerConsumption,
+        TemperatureControlConstants.StabilizationPowerConsumption);
+  }
+
+  /// <summary>
   /// Thread-safe state model representing a single TempStabilizer unit.
   /// </summary>
   public sealed class TemperatureControlModel
   {
     private readonly object _syncRoot = new object();
+    private TemperatureControlConfig _config;
     private float _targetTemperature;
     private bool _stabilizationEnabled;
     private bool _hasUserSetStabilization;
@@ -57,9 +85,54 @@ namespace TempStabilizer.Core
     /// </summary>
     /// <param name="initialSequence">Optional initial sequence number.</param>
     public TemperatureControlModel(long initialSequence = 0)
+      : this(TemperatureControlConfig.Default, initialSequence)
     {
-      _targetTemperature = TemperatureControlConstants.DefaultTargetTemperature;
+    }
+
+    /// <summary>
+    /// Initializes a new instance with explicit configuration bounds and power profile.
+    /// </summary>
+    /// <param name="config">Temperature bounds and power draw configuration.</param>
+    /// <param name="initialSequence">Optional initial sequence number.</param>
+    public TemperatureControlModel(
+      TemperatureControlConfig config,
+      long initialSequence = 0)
+    {
+      _config = config;
+      _targetTemperature = StabilizationCalculator.ClampTemperature(
+        config.DefaultTargetTemperature,
+        config.MinTargetTemperature,
+        config.MaxTargetTemperature,
+        TemperatureControlConstants.DefaultTargetTemperature);
       _sequenceNumber = initialSequence;
+    }
+
+    /// <summary>
+    /// Gets the active configuration bounds and power draw profile.
+    /// </summary>
+    public TemperatureControlConfig Config {
+      get {
+        lock (_syncRoot) {
+          return _config;
+        }
+      }
+    }
+
+    /// <summary>
+    /// Applies updated configuration bounds and power settings, clamping the
+    /// current target temperature to the new bounds.
+    /// </summary>
+    /// <param name="config">New configuration profile.</param>
+    public void Configure(TemperatureControlConfig config)
+    {
+      lock (_syncRoot) {
+        _config = config;
+        _targetTemperature = StabilizationCalculator.ClampTemperature(
+          _targetTemperature,
+          config.MinTargetTemperature,
+          config.MaxTargetTemperature,
+          config.DefaultTargetTemperature);
+      }
     }
 
     /// <summary>
@@ -129,15 +202,18 @@ namespace TempStabilizer.Core
     }
 
     /// <summary>
-    /// Updates the target temperature (clamped to [-273, 2000]) and sequence.
+    /// Updates the target temperature (clamped to configured bounds) and sequence.
     /// </summary>
     /// <param name="temperature">New target temperature in degrees Celsius.</param>
     /// <param name="sequenceNumber">Monotonic sequence number for tie-breaking.</param>
     public void SetTargetTemperature(float temperature, long sequenceNumber)
     {
-      float clamped = StabilizationCalculator.ClampTemperature(temperature);
       lock (_syncRoot) {
-        _targetTemperature = clamped;
+        _targetTemperature = StabilizationCalculator.ClampTemperature(
+          temperature,
+          _config.MinTargetTemperature,
+          _config.MaxTargetTemperature,
+          _config.DefaultTargetTemperature);
         _sequenceNumber = sequenceNumber;
       }
     }
@@ -227,10 +303,13 @@ namespace TempStabilizer.Core
       bool hasUserSetStabilization,
       long sequenceNumber)
     {
-      float clamped = StabilizationCalculator.ClampTemperature(targetTemperature);
       StabilizationSequence.Observe(sequenceNumber);
       lock (_syncRoot) {
-        _targetTemperature = clamped;
+        _targetTemperature = StabilizationCalculator.ClampTemperature(
+          targetTemperature,
+          _config.MinTargetTemperature,
+          _config.MaxTargetTemperature,
+          _config.DefaultTargetTemperature);
         _stabilizationEnabled = stabilizationEnabled;
         _hasUserSetStabilization = hasUserSetStabilization;
         _sequenceNumber = sequenceNumber;
@@ -256,14 +335,16 @@ namespace TempStabilizer.Core
     /// Returns the required power draw in watts for the current state.
     /// </summary>
     /// <param name="researchFinished">Whether stabilization research is completed.</param>
-    /// <returns>0W when outdoors, 1500W when stabilizing, or 50W otherwise.</returns>
+    /// <returns>0W when outdoors, configured stabilization draw when stabilizing, or base draw otherwise.</returns>
     public float GetPowerConsumptionWatts(bool researchFinished)
     {
       lock (_syncRoot) {
         return StabilizationCalculator.ComputePowerConsumptionWatts(
           _isIndoors,
           _stabilizationEnabled,
-          researchFinished);
+          researchFinished,
+          _config.BasePowerConsumption,
+          _config.StabilizationPowerConsumption);
       }
     }
 
@@ -294,5 +375,20 @@ namespace TempStabilizer.Core
     bool HasUserSetStabilization,
     bool IsIndoors,
     bool IsPowered,
-    long SequenceNumber);
+    long SequenceNumber)
+  {
+    /// <summary>
+    /// Evaluates whether the unit represented by this snapshot is actively
+    /// stabilizing its room temperature.
+    /// </summary>
+    /// <param name="researchFinished">Whether stabilization research is completed.</param>
+    /// <returns><c>true</c> when indoors, powered, researched, and stabilization ON.</returns>
+    public bool IsStabilizationActive(bool researchFinished)
+    {
+      return IsIndoors
+        && IsPowered
+        && researchFinished
+        && StabilizationEnabled;
+    }
+  }
 }

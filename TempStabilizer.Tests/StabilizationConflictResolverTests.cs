@@ -30,6 +30,23 @@ namespace TempStabilizer.Tests
       Assert.True(ok);
       Assert.Equal(42f, resolved);
     }
+
+    [Fact]
+    public void TryResolveTargetTemperature_SpanOverload_MatchesEnumerable()
+    {
+      StabilizerStateSnapshot[] snapshots = {
+        new StabilizerStateSnapshot(10f, true, true, true, true, 5),
+        new StabilizerStateSnapshot(35f, true, true, true, true, 12),
+        new StabilizerStateSnapshot(20f, true, true, true, true, 8),
+      };
+
+      bool ok = StabilizationConflictResolver.TryResolveTargetTemperature(
+        snapshots.AsSpan(),
+        out float resolved);
+
+      Assert.True(ok);
+      Assert.Equal(35f, resolved);
+    }
   }
 
   public sealed class SetTemperatureDialogModelTests
@@ -53,6 +70,28 @@ namespace TempStabilizer.Tests
 
       dialog.UpdateBuffer("-999");
       Assert.Equal(-273f, dialog.Confirm());
+    }
+
+    [Fact]
+    public void DialogModel_RespectsCustomConfigAndConcurrentAccess()
+    {
+      var config = new TemperatureControlConfig(18f, -50f, 100f, 50f, 1500f);
+      var dialog = new SetTemperatureDialogModel(20f, config);
+
+      Assert.Equal(18, dialog.Reset());
+      dialog.UpdateBuffer("999");
+      Assert.Equal(100f, dialog.Confirm());
+
+      Parallel.For(0, 200, i => {
+        if (i % 3 == 0) {
+          dialog.ApplyStep(1);
+        } else if (i % 3 == 1) {
+          dialog.UpdateBuffer((i - 100).ToString());
+        } else {
+          dialog.Reset();
+        }
+        Assert.InRange(dialog.CurrentTemperature, -50, 100);
+      });
     }
   }
 }

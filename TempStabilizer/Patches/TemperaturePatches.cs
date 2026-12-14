@@ -11,6 +11,8 @@ namespace TempStabilizer.Patches
   /// </summary>
   internal static class TemperaturePatches
   {
+    private const int SeenRoomStackCapacity = 16;
+
     [HarmonyPatch(typeof(RoomTempTracker), nameof(RoomTempTracker.EqualizeTemperature))]
     private static class RoomTempTracker_EqualizeTemperature_Patch
     {
@@ -20,8 +22,7 @@ namespace TempStabilizer.Patches
         if (___room == null || ___room.UsesOutdoorTemperature) {
           return;
         }
-        ___room.Map
-          ?.GetComponent<RoomStabilizationTracker>()
+        RoomStabilizationTracker.ForMap(___room.Map)
           ?.EnforceRoomTemperature(___room);
       }
     }
@@ -36,7 +37,7 @@ namespace TempStabilizer.Patches
           return true;
         }
         RoomStabilizationTracker? tracker =
-          __instance.Map?.GetComponent<RoomStabilizationTracker>();
+          RoomStabilizationTracker.ForMap(__instance.Map);
         if (tracker != null
           && tracker.TryGetStabilizedTargetTemperature(
             __instance,
@@ -58,27 +59,72 @@ namespace TempStabilizer.Patches
       [HarmonyPostfix]
       private static void Postfix(Building? b)
       {
-        Map? map = b?.Map;
-        if (map == null) {
+        if (b == null || b.Map == null) {
           return;
         }
+        Map map = b.Map;
         RoomStabilizationTracker? tracker =
-          map.GetComponent<RoomStabilizationTracker>();
+          RoomStabilizationTracker.ForMap(map);
         if (tracker == null || !tracker.HasAnyActiveStabilizers) {
           return;
         }
 
-        IntVec3 pos = b!.Position;
-        if (pos.InBounds(map)) {
-          tracker.EnforceRoomTemperature(pos.GetRoom(map));
+        Span<int> seenRoomIds = stackalloc int[SeenRoomStackCapacity];
+        int seenCount = 0;
+
+        CellRect occupied = b.OccupiedRect();
+        if (occupied.Width == 1 && occupied.Height == 1) {
+          IntVec3 pos = b.Position;
+          EnforceCellRoomOnce(map, tracker, pos, seenRoomIds, ref seenCount);
+          for (int i = 0; i < 4; i++) {
+            EnforceCellRoomOnce(
+              map,
+              tracker,
+              pos + GenAdj.CardinalDirections[i],
+              seenRoomIds,
+              ref seenCount);
+          }
+          return;
         }
 
-        for (int i = 0; i < 4; i++) {
-          IntVec3 adj = pos + GenAdj.CardinalDirections[i];
-          if (adj.InBounds(map)) {
-            tracker.EnforceRoomTemperature(adj.GetRoom(map));
+        CellRect area = occupied.ExpandedBy(1);
+        for (int z = area.minZ; z <= area.maxZ; z++) {
+          for (int x = area.minX; x <= area.maxX; x++) {
+            EnforceCellRoomOnce(
+              map,
+              tracker,
+              new IntVec3(x, 0, z),
+              seenRoomIds,
+              ref seenCount);
           }
         }
+      }
+
+      private static void EnforceCellRoomOnce(
+        Map map,
+        RoomStabilizationTracker tracker,
+        IntVec3 cell,
+        Span<int> seenRoomIds,
+        ref int seenCount)
+      {
+        if (!cell.InBounds(map)) {
+          return;
+        }
+        Room? room = cell.GetRoom(map);
+        if (room == null || room.UsesOutdoorTemperature) {
+          return;
+        }
+
+        int roomId = room.ID;
+        for (int i = 0; i < seenCount; i++) {
+          if (seenRoomIds[i] == roomId) {
+            return;
+          }
+        }
+        if (seenCount < seenRoomIds.Length) {
+          seenRoomIds[seenCount++] = roomId;
+        }
+        tracker.EnforceRoomTemperature(room);
       }
     }
 
@@ -88,7 +134,7 @@ namespace TempStabilizer.Patches
       [HarmonyPostfix]
       private static void Postfix(Map? ___map)
       {
-        ___map?.GetComponent<RoomStabilizationTracker>()?.OnRoomsUpdated();
+        RoomStabilizationTracker.ForMap(___map)?.OnRoomsUpdated();
       }
     }
 
@@ -124,7 +170,7 @@ namespace TempStabilizer.Patches
         return;
       }
       for (int i = 0; i < maps.Count; i++) {
-        maps[i].GetComponent<RoomStabilizationTracker>()?.OnResearchUpdated();
+        RoomStabilizationTracker.ForMap(maps[i])?.OnResearchUpdated();
       }
     }
   }

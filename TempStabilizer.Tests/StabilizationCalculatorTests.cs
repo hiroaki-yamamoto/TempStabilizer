@@ -116,5 +116,64 @@ namespace TempStabilizer.Tests
       Assert.Equal(0.5f, StabilizationCalculator.ComputeHeaterEfficiency(70f), 3);
       Assert.Equal(0f, StabilizationCalculator.ComputeHeaterEfficiency(120f));
     }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("-", true)]
+    [InlineData("0", true)]
+    [InlineData("-273", true)]
+    [InlineData("2000", true)]
+    [InlineData("12-3", false)]
+    [InlineData("--1", false)]
+    [InlineData("21c", false)]
+    public void IsValidPartialNumericInput_ValidatesExpectedPatterns(
+      string candidate,
+      bool expected)
+    {
+      Assert.Equal(
+        expected,
+        StabilizationCalculator.IsValidPartialNumericInput(candidate));
+    }
+
+    [Fact]
+    public void SanitizeNumericInput_ValidStringReturnsSameInstance_AndLongInputDoesNotOverflow()
+    {
+      string valid = "-12345";
+      Assert.Same(valid, StabilizationCalculator.SanitizeNumericInput(valid));
+
+      string longDirty = new string('a', 1000) + "42" + new string('z', 1000);
+      Assert.Equal("42", StabilizationCalculator.SanitizeNumericInput(longDirty));
+    }
+
+    [Fact]
+    public void CustomBoundsAndPowerProfile_AreRespected()
+    {
+      Assert.Equal(
+        10f,
+        StabilizationCalculator.ClampTemperature(0f, 10f, 50f, 25f));
+      Assert.Equal(
+        50f,
+        StabilizationCalculator.ClampTemperature(100f, 10f, 50f, 25f));
+      Assert.Equal(
+        25f,
+        StabilizationCalculator.ClampTemperature(float.NaN, 10f, 50f, 25f));
+
+      Assert.Equal(
+        75f,
+        StabilizationCalculator.ComputePowerConsumptionWatts(
+          true,
+          false,
+          true,
+          75f,
+          900f));
+      Assert.Equal(
+        900f,
+        StabilizationCalculator.ComputePowerConsumptionWatts(
+          true,
+          true,
+          true,
+          75f,
+          900f));
+    }
   }
 }

@@ -32,10 +32,11 @@ This project aims to create a building mod for RimWorld that achieves temporal u
 - All building types can only be placed indoors.
   - As long as the location is indoors, the presence or type of floor foundation (terrain) and the presence or type of flooring are ignored.
   - In addition, the wall-mounted type can only be placed on the side of a wall.
+  - A building cannot be placed on a cell already occupied by the same building type or another temperature stabilizer on the same altitude layer (including blueprints and frames).
 - The construction material for the buildings can be chosen from stone blocks or metals.
   - However, all types commonly require 1 Advanced Component.
 - The buildings are categorized under "Temperature".
-- In addition to the vanilla Gizmos, the following Gizmos are placed on the buildings:
+- In addition to the vanilla Gizmos (including power flicking), the following Gizmos are placed on the buildings:
   - Set room temperature (standard Gizmo)
   - Room temperature stabilization (ON/OFF Gizmo)
 - Do not include the vanilla Gizmos that adjust the target temperature up or down by 1℃ or 10℃.
@@ -66,14 +67,20 @@ Set Temperature
 ## Buildings
   - Power consumption: 50W
     - 1500W when room temperature stabilization is enabled
+    - 0W when disabled due to outdoor exposure
   - When choosing a placement location, display an overlay showing which region the building will be placed in, just like other cooling and heating devices.
   - When a building is selected, display an overlay showing which region the building is placed in, just like other cooling and heating devices.
   - Once placed, the temperature of the room (region) containing the building changes toward the set target temperature.
     - The rate of change and output are as follows:
       - When room temperature stabilization is OFF: Same as vanilla coolers and heaters.
-      - When room temperature stabilization is ON: Immediately transitions to the target temperature, and the room temperature does not change as long as the building is not destroyed.
-  - If the region changes due to events such as wall destruction, handle it the same way as when a building is newly placed.
-  - However, if the region becomes outdoors due to events such as wall destruction, stop the building's operation and switch its appearance to the disabled texture.
+      - When room temperature stabilization is ON: Immediately transitions to the target temperature, and the room temperature does not change as long as the building is not destroyed, remains indoors, and remains powered.
+  - Multiple buildings in the same indoor room share a synchronized target temperature:
+    - When a new temperature stabilizer is placed into an indoor room that already contains one or more temperature stabilizers, the target temperature of all stabilizers in that room is synchronized to the existing room's target temperature.
+    - When the target temperature is changed on any stabilizer in an indoor room, all other temperature stabilizers in that same room are automatically updated to the same target temperature.
+  - If the region changes due to events such as wall destruction or wall construction:
+    - If the building remains the sole stabilizer in an indoor room (or multiple stabilizers that were already in the same indoor room with matching target temperatures remain together), handle it the same way as when a building is newly placed (re-evaluating room state and immediately applying stabilization if ON and powered).
+    - If the region change places multiple temperature stabilizers into the same indoor room from different previous indoor rooms, from outdoors into an occupied room, or with mismatched target temperatures, reset the target temperature of all temperature stabilizers in that room to the default temperature (21℃) and notify the player with a `ThreatSmall` letter listing the affected buildings and their map coordinates.
+  - However, if the region becomes outdoors due to events such as wall destruction, stop the building's operation (0W power draw) and switch its appearance to the disabled texture.
     - If the region containing the building becomes indoors again, resume operation and switch its appearance back to the normal texture.
 
 ## Building Gizmos
@@ -85,10 +92,11 @@ Set Temperature
     - In this state, the default value is ON.
 
 ## Set Room Temperature Dialog
-- While the dialog is open, the game is forcibly paused, and this state is maintained until the Close button is clicked.
-- The input field accepts only numeric values and is editable.
-  - Minimum value is -273, maximum value is 2,000, and the default value is the default temperature used by vanilla cooling/heating devices.
+- While the dialog is open, the game is forcibly paused, and this state is maintained until the Close button is clicked (`Esc`, `Enter`, clicking outside, and the window `X` button cannot dismiss the dialog).
+- The input field accepts only integer numeric values (digits and an optional leading `-`) and is editable; non-numeric characters are filtered out while typing.
+  - Minimum value is -273, maximum value is 2,000, and the default value is the default temperature used by vanilla cooling/heating devices (21℃).
+  - Out-of-range values are clamped to `[-273, 2000]` when clicking step buttons or Close; if the field is empty or incomplete (`-`), the last valid temperature is used as a fallback.
   - Clicking the buttons on either side increases or decreases the value by the amount displayed on the button.
-- Clicking the Close button confirms the target temperature.
+- Clicking the Close button confirms the target temperature for all selected stabilizers and synchronizes it to all other stabilizers in the same indoor room(s).
 - Clicking the Reset button reverts the target temperature to the default value.
   - The Reset button is not a Close button.

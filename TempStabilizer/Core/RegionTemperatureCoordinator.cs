@@ -22,7 +22,11 @@ namespace TempStabilizer.Core
   /// </summary>
   public static class RegionTemperatureCoordinator
   {
-    private const float TemperatureTolerance = 0.001f;
+    /// <summary>
+    /// Maximum temperature difference in degrees Celsius treated as equal when
+    /// comparing room members for synchronization or mismatch detection.
+    /// </summary>
+    public const float TemperatureTolerance = 0.001f;
 
     /// <summary>
     /// Resolves the target temperature to apply across all stabilizers in a room

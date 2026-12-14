@@ -78,5 +78,38 @@ namespace TempStabilizer.Tests
         Assert.InRange(snap.TargetTemperature, -273f, 2000f);
       });
     }
+
+    [Fact]
+    public void ConfigureAndSnapshot_RespectCustomBoundsAndPowerProfile()
+    {
+      var model = new TemperatureControlModel();
+      var config = new TemperatureControlConfig(20f, -100f, 150f, 80f, 1200f);
+      model.Configure(config);
+      model.SetTargetTemperature(500f, StabilizationSequence.Next());
+      model.SetIndoors(true);
+      model.SetPowered(true);
+      model.SyncResearchState(true);
+
+      StabilizerStateSnapshot snap = model.GetSnapshot();
+      Assert.Equal(150f, snap.TargetTemperature);
+      Assert.True(snap.IsStabilizationActive(researchFinished: true));
+      Assert.False(snap.IsStabilizationActive(researchFinished: false));
+      Assert.Equal(1200f, model.GetPowerConsumptionWatts(researchFinished: true));
+      Assert.Equal(80f, model.GetPowerConsumptionWatts(researchFinished: false));
+    }
+
+    [Fact]
+    public void LoadState_AdvancesSequenceAndClampsTemperature()
+    {
+      var model = new TemperatureControlModel();
+      long highSeq = StabilizationSequence.Next() + 10_000;
+      model.LoadState(9999f, true, true, highSeq);
+
+      Assert.Equal(2000f, model.TargetTemperature);
+      Assert.True(model.StabilizationEnabled);
+      Assert.True(model.HasUserSetStabilization);
+      Assert.Equal(highSeq, model.SequenceNumber);
+      Assert.True(StabilizationSequence.Next() > highSeq);
+    }
   }
 }

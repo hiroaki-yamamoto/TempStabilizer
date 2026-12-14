@@ -1,4 +1,3 @@
-using System.Reflection;
 using HarmonyLib;
 using Verse;
 
@@ -18,7 +17,7 @@ namespace TempStabilizer
     static TempStabilizerMod()
     {
       var harmony = new Harmony(HarmonyId);
-      harmony.PatchAll(Assembly.GetExecutingAssembly());
+      harmony.PatchAll(typeof(TempStabilizerMod).Assembly);
     }
   }
 }

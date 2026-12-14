@@ -30,7 +30,9 @@ namespace TempStabilizer.UI
       IReadOnlyList<CompTempStabilizer> targets)
     {
       _targets = targets;
-      _model = new SetTemperatureDialogModel(primary.TargetTemperature);
+      _model = new SetTemperatureDialogModel(
+        primary.TargetTemperature,
+        primary.Props.ToConfig());
 
       forcePause = true;
       absorbInputAroundWindow = true;
@@ -142,8 +144,19 @@ namespace TempStabilizer.UI
     private void ConfirmAndClose()
     {
       float confirmed = _model.Confirm();
+      HashSet<int>? updatedRoomIds = _targets.Count > 1
+        ? new HashSet<int>()
+        : null;
+
       for (int i = 0; i < _targets.Count; i++) {
-        _targets[i].SetTargetTemperatureFromUI(confirmed);
+        CompTempStabilizer target = _targets[i];
+        if (updatedRoomIds != null) {
+          Room? room = target.GetCurrentIndoorRoom();
+          if (room != null && !updatedRoomIds.Add(room.ID)) {
+            continue;
+          }
+        }
+        target.SetTargetTemperatureFromUI(confirmed);
       }
       Close();
     }

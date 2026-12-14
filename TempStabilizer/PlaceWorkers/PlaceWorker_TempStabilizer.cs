@@ -10,6 +10,9 @@ namespace TempStabilizer.PlaceWorkers
   /// </summary>
   public sealed class PlaceWorker_TempStabilizer : PlaceWorker
   {
+    private readonly object _drawCellsLock = new object();
+    private readonly List<IntVec3> _reusableRoomCells = new List<IntVec3>();
+
     /// <summary>
     /// Validates that the target cell is indoors and does not overlap an
     /// identical non-edifice TempStabilizer variant.
@@ -86,8 +89,16 @@ namespace TempStabilizer.PlaceWorkers
       }
 
       Room? room = center.GetRoom(map);
-      if (room != null && !room.UsesOutdoorTemperature) {
-        GenDraw.DrawFieldEdges(room.Cells.ToList());
+      if (room == null || room.UsesOutdoorTemperature) {
+        return;
+      }
+
+      lock (_drawCellsLock) {
+        _reusableRoomCells.Clear();
+        foreach (IntVec3 cell in room.Cells) {
+          _reusableRoomCells.Add(cell);
+        }
+        GenDraw.DrawFieldEdges(_reusableRoomCells);
       }
     }
   }

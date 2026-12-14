@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
-using System.Text;
-using RimWorld;
+using System.Runtime.CompilerServices;
 using TempStabilizer.Core;
 using Verse;
 
@@ -13,24 +12,21 @@ namespace TempStabilizer.Buildings
   /// </summary>
   public sealed class RoomStabilizationTracker : MapComponent
   {
+    private static readonly ConditionalWeakTable<Map, RoomStabilizationTracker>
+      TrackersByMap = new ConditionalWeakTable<Map, RoomStabilizationTracker>();
+
     private readonly object _roomSyncLock = new object();
 
-    private readonly ConcurrentDictionary<int, CompTempStabilizer> _allStabilizers =
-      new ConcurrentDictionary<int, CompTempStabilizer>();
+    private readonly ConcurrentDictionary<int, CompTempStabilizer>
+      _allStabilizers = new ConcurrentDictionary<int, CompTempStabilizer>();
 
-    private readonly ConcurrentDictionary<int, ConcurrentDictionary<int, CompTempStabilizer>> _allByRoom =
-      new ConcurrentDictionary<int, ConcurrentDictionary<int, CompTempStabilizer>>();
+    private readonly RoomStabilizationIndex<CompTempStabilizer> _allByRoom =
+      new RoomStabilizationIndex<CompTempStabilizer>();
 
-    private readonly ConcurrentDictionary<int, int> _registeredAllRoomByThing =
-      new ConcurrentDictionary<int, int>();
+    private readonly RoomStabilizationIndex<CompTempStabilizer> _activeByRoom =
+      new RoomStabilizationIndex<CompTempStabilizer>();
 
-    private readonly ConcurrentDictionary<int, ConcurrentDictionary<int, CompTempStabilizer>> _activeByRoom =
-      new ConcurrentDictionary<int, ConcurrentDictionary<int, CompTempStabilizer>>();
-
-    private readonly ConcurrentDictionary<int, int> _registeredRoomByThing =
-      new ConcurrentDictionary<int, int>();
-
-    private bool _isUpdatingRooms;
+    private int _isUpdatingRooms;
 
     /// <summary>
     /// Initializes a new tracker bound to the specified map.
@@ -39,6 +35,32 @@ namespace TempStabilizer.Buildings
     public RoomStabilizationTracker(Map map)
       : base(map)
     {
+      if (map != null) {
+        TrackersByMap.AddOrUpdate(map, this);
+      }
+    }
+
+    /// <summary>
+    /// Resolves the <see cref="RoomStabilizationTracker"/> for <paramref name="map"/>
+    /// in O(1) time using a thread-safe weak cache, avoiding per-tick linear scans
+    /// of <see cref="Map.components"/>.
+    /// </summary>
+    /// <param name="map">Target RimWorld map.</param>
+    /// <returns>The map's tracker instance, or <c>null</c> if unavailable.</returns>
+    public static RoomStabilizationTracker? ForMap(Map? map)
+    {
+      if (map == null) {
+        return null;
+      }
+      if (TrackersByMap.TryGetValue(map, out RoomStabilizationTracker? cached)) {
+        return cached;
+      }
+      RoomStabilizationTracker? tracker =
+        map.GetComponent<RoomStabilizationTracker>();
+      if (tracker != null) {
+        TrackersByMap.AddOrUpdate(map, tracker);
+      }
+      return tracker;
     }
 
     /// <summary>
@@ -69,8 +91,8 @@ namespace TempStabilizer.Buildings
       }
       int id = comp.parent.thingIDNumber;
       _allStabilizers.TryRemove(id, out _);
-      UnregisterFromRoomDictionary(id, _registeredAllRoomByThing, _allByRoom);
-      UnregisterFromRoomDictionary(id, _registeredRoomByThing, _activeByRoom);
+      _allByRoom.Remove(id);
+      _activeByRoom.Remove(id);
     }
 
     /// <summary>
@@ -84,11 +106,10 @@ namespace TempStabilizer.Buildings
       CompTempStabilizer comp,
       int? indoorRoomId)
     {
-      UpdateRoomDictionaryRegistration(
-        comp,
-        indoorRoomId,
-        _registeredAllRoomByThing,
-        _allByRoom);
+      if (comp?.parent == null) {
+        return;
+      }
+      _allByRoom.SetRoom(comp.parent.thingIDNumber, comp, indoorRoomId);
     }
 
     /// <summary>
@@ -98,13 +119,14 @@ namespace TempStabilizer.Buildings
     /// <param name="activeRoomId">
     /// Active indoor room ID when stabilization is active, or <c>null</c> to unregister.
     /// </param>
-    public void UpdateRoomRegistration(CompTempStabilizer comp, int? activeRoomId)
+    public void UpdateRoomRegistration(
+      CompTempStabilizer comp,
+      int? activeRoomId)
     {
-      UpdateRoomDictionaryRegistration(
-        comp,
-        activeRoomId,
-        _registeredRoomByThing,
-        _activeByRoom);
+      if (comp?.parent == null) {
+        return;
+      }
+      _activeByRoom.SetRoom(comp.parent.thingIDNumber, comp, activeRoomId);
     }
 
     /// <summary>
@@ -117,7 +139,9 @@ namespace TempStabilizer.Buildings
       CompTempStabilizer newComp,
       Room indoorRoom)
     {
-      if (newComp?.parent == null || indoorRoom == null || indoorRoom.UsesOutdoorTemperature) {
+      if (newComp?.parent == null
+        || indoorRoom == null
+        || indoorRoom.UsesOutdoorTemperature) {
         return;
       }
 
@@ -130,7 +154,8 @@ namespace TempStabilizer.Buildings
           return;
         }
 
-        var existingSnapshots = new List<StabilizerStateSnapshot>(existingUnits.Count);
+        var existingSnapshots =
+          new List<StabilizerStateSnapshot>(existingUnits.Count);
         for (int i = 0; i < existingUnits.Count; i++) {
           existingSnapshots.Add(existingUnits[i].GetSnapshot());
         }
@@ -146,7 +171,8 @@ namespace TempStabilizer.Buildings
 
         for (int i = 0; i < existingUnits.Count; i++) {
           CompTempStabilizer existing = existingUnits[i];
-          if (Math.Abs(existing.TargetTemperature - resolvedTemp) > 0.001f) {
+          if (MathF.Abs(existing.TargetTemperature - resolvedTemp)
+            > RegionTemperatureCoordinator.TemperatureTolerance) {
             existing.ApplySynchronizedTargetTemperature(
               resolvedTemp,
               StabilizationSequence.Next());
@@ -197,7 +223,8 @@ namespace TempStabilizer.Buildings
     }
 
     /// <summary>
-    /// Resolves the active target temperature for a room in O(1) time.
+    /// Resolves the active target temperature for a room in O(1) time without
+    /// heap allocation.
     /// </summary>
     /// <param name="room">Target room.</param>
     /// <param name="targetTemperature">Resolved target temperature if active.</param>
@@ -211,23 +238,42 @@ namespace TempStabilizer.Buildings
         return false;
       }
 
-      if (!_activeByRoom.TryGetValue(
+      if (!_activeByRoom.TryGetRoomEntries(
           room.ID,
-          out ConcurrentDictionary<int, CompTempStabilizer>? comps)
-        || comps.IsEmpty) {
+          out CompTempStabilizer[] comps)) {
         return false;
       }
 
-      var snapshots = new List<StabilizerStateSnapshot>(comps.Count);
-      foreach (CompTempStabilizer comp in comps.Values) {
-        if (comp.IsStabilizationActiveNow) {
-          snapshots.Add(comp.GetSnapshot());
+      bool researched = CompTempStabilizer.IsStabilizationResearchFinished;
+      if (!researched) {
+        return false;
+      }
+
+      bool found = false;
+      long bestSeq = long.MinValue;
+      float bestTemp = TemperatureControlConstants.DefaultTargetTemperature;
+
+      for (int i = 0; i < comps.Length; i++) {
+        CompTempStabilizer comp = comps[i];
+        if (comp.parent == null || !comp.parent.Spawned) {
+          continue;
+        }
+        StabilizerStateSnapshot snapshot = comp.GetSnapshot();
+        if (!snapshot.IsStabilizationActive(researched)) {
+          continue;
+        }
+        if (StabilizationConflictResolver.IsPreferredCandidate(
+            found,
+            bestSeq,
+            snapshot.SequenceNumber)) {
+          found = true;
+          bestSeq = snapshot.SequenceNumber;
+          bestTemp = snapshot.TargetTemperature;
         }
       }
 
-      return StabilizationConflictResolver.TryResolveTargetTemperature(
-        snapshots,
-        out targetTemperature);
+      targetTemperature = bestTemp;
+      return found;
     }
 
     /// <summary>
@@ -253,14 +299,14 @@ namespace TempStabilizer.Buildings
     /// </summary>
     public void OnRoomsUpdated()
     {
-      if (_isUpdatingRooms) {
+      if (Interlocked.CompareExchange(ref _isUpdatingRooms, 1, 0) != 0) {
         return;
       }
 
-      _isUpdatingRooms = true;
       try {
         var stabilizers = new List<CompTempStabilizer>(_allStabilizers.Count);
-        foreach (CompTempStabilizer comp in _allStabilizers.Values) {
+        foreach (KeyValuePair<int, CompTempStabilizer> kvp in _allStabilizers) {
+          CompTempStabilizer comp = kvp.Value;
           if (comp.IsSpawnInitialized
             && comp.parent != null
             && comp.parent.Spawned) {
@@ -310,12 +356,13 @@ namespace TempStabilizer.Buildings
             var memberStates = new List<RegionMemberState>(group.Count);
             for (int i = 0; i < group.Count; i++) {
               CompTempStabilizer member = group[i];
+              StabilizerStateSnapshot snap = member.GetSnapshot();
               memberStates.Add(
                 new RegionMemberState(
                   member.parent.thingIDNumber,
                   member.LastIndoorRoomId,
-                  member.TargetTemperature,
-                  member.GetSnapshot().SequenceNumber));
+                  snap.TargetTemperature,
+                  snap.SequenceNumber));
             }
 
             if (RegionTemperatureCoordinator.ShouldResetRoomOnRegionChange(
@@ -341,10 +388,11 @@ namespace TempStabilizer.Buildings
         }
 
         for (int i = 0; i < resetGroupsToNotify.Count; i++) {
-          SendTemperatureResetLetter(resetGroupsToNotify[i]);
+          TemperatureResetNotifier.SendTemperatureResetLetter(
+            resetGroupsToNotify[i]);
         }
       } finally {
-        _isUpdatingRooms = false;
+        Volatile.Write(ref _isUpdatingRooms, 0);
       }
     }
 
@@ -353,8 +401,8 @@ namespace TempStabilizer.Buildings
     /// </summary>
     public void OnResearchUpdated()
     {
-      foreach (CompTempStabilizer comp in _allStabilizers.Values) {
-        comp.OnResearchStateChanged();
+      foreach (KeyValuePair<int, CompTempStabilizer> kvp in _allStabilizers) {
+        kvp.Value.OnResearchStateChanged();
       }
     }
 
@@ -363,10 +411,11 @@ namespace TempStabilizer.Buildings
       int? excludeThingId)
     {
       var result = new List<CompTempStabilizer>();
-      if (_allByRoom.TryGetValue(
+      if (_allByRoom.TryGetRoomEntries(
           roomId,
-          out ConcurrentDictionary<int, CompTempStabilizer>? roomComps)) {
-        foreach (CompTempStabilizer comp in roomComps.Values) {
+          out CompTempStabilizer[] roomComps)) {
+        for (int i = 0; i < roomComps.Length; i++) {
+          CompTempStabilizer comp = roomComps[i];
           if (comp.parent == null || !comp.parent.Spawned) {
             continue;
           }
@@ -381,103 +430,6 @@ namespace TempStabilizer.Buildings
         }
       }
       return result;
-    }
-
-    private static void SendTemperatureResetLetter(
-      List<CompTempStabilizer> resetGroup)
-    {
-      if (resetGroup.Count == 0 || Find.LetterStack == null) {
-        return;
-      }
-
-      var ordered = new List<CompTempStabilizer>(resetGroup);
-      ordered.Sort(static (a, b) => {
-        int cmpX = a.parent.Position.x.CompareTo(b.parent.Position.x);
-        if (cmpX != 0) {
-          return cmpX;
-        }
-        int cmpZ = a.parent.Position.z.CompareTo(b.parent.Position.z);
-        return cmpZ != 0
-          ? cmpZ
-          : a.parent.thingIDNumber.CompareTo(b.parent.thingIDNumber);
-      });
-
-      var lookTargetsList = new List<Thing>(ordered.Count);
-      var buildingLines = new StringBuilder();
-      for (int i = 0; i < ordered.Count; i++) {
-        Thing thing = ordered[i].parent;
-        lookTargetsList.Add(thing);
-        IntVec3 pos = thing.Position;
-        buildingLines.AppendLine(
-          "TempStabilizer_ResetLetterBuildingEntry".Translate(
-            thing.LabelCap,
-            pos.x,
-            pos.z));
-      }
-
-      float defaultTemp = ordered[0].Props.defaultTargetTemperature;
-      string tempStr = defaultTemp.ToStringTemperature("F0");
-      TaggedString label = "TempStabilizer_ResetLetterLabel".Translate();
-      TaggedString text = "TempStabilizer_ResetLetterText".Translate(
-        tempStr,
-        buildingLines.ToString().TrimEnd());
-
-      Find.LetterStack.ReceiveLetter(
-        label,
-        text,
-        LetterDefOf.ThreatSmall,
-        new LookTargets(lookTargetsList));
-    }
-
-    private static void UpdateRoomDictionaryRegistration(
-      CompTempStabilizer comp,
-      int? roomId,
-      ConcurrentDictionary<int, int> roomByThing,
-      ConcurrentDictionary<int, ConcurrentDictionary<int, CompTempStabilizer>> byRoom)
-    {
-      if (comp?.parent == null) {
-        return;
-      }
-      int id = comp.parent.thingIDNumber;
-      if (roomByThing.TryGetValue(id, out int existingRoomId)) {
-        if (roomId.HasValue && existingRoomId == roomId.Value) {
-          return;
-        }
-        UnregisterFromRoomDictionary(id, roomByThing, byRoom);
-      }
-
-      if (!roomId.HasValue) {
-        return;
-      }
-
-      int targetRoomId = roomId.Value;
-      ConcurrentDictionary<int, CompTempStabilizer> roomComps =
-        byRoom.GetOrAdd(
-          targetRoomId,
-          static _ => new ConcurrentDictionary<int, CompTempStabilizer>());
-      roomComps[id] = comp;
-      roomByThing[id] = targetRoomId;
-    }
-
-    private static void UnregisterFromRoomDictionary(
-      int thingId,
-      ConcurrentDictionary<int, int> roomByThing,
-      ConcurrentDictionary<int, ConcurrentDictionary<int, CompTempStabilizer>> byRoom)
-    {
-      if (!roomByThing.TryRemove(thingId, out int oldRoomId)) {
-        return;
-      }
-      if (byRoom.TryGetValue(
-          oldRoomId,
-          out ConcurrentDictionary<int, CompTempStabilizer>? roomComps)) {
-        roomComps.TryRemove(thingId, out _);
-        if (roomComps.IsEmpty) {
-          byRoom.TryRemove(
-            new KeyValuePair<int, ConcurrentDictionary<int, CompTempStabilizer>>(
-              oldRoomId,
-              roomComps));
-        }
-      }
     }
   }
 }

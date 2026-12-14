@@ -22,8 +22,10 @@ namespace TempStabilizer.Buildings
         "UI/Commands/StabilizeRoomTemp",
         reportFailure: false);
 
+    private readonly object _runtimeLock = new object();
     private readonly TemperatureControlModel _model = new TemperatureControlModel();
     private CompPowerTrader? _powerTrader;
+    private RoomStabilizationTracker? _tracker;
     private int _lastRoomId = -1;
     private int _lastIndoorRoomId = -1;
     private bool _lastIsIndoors = true;
@@ -57,16 +59,36 @@ namespace TempStabilizer.Buildings
     /// </summary>
     public float TargetTemperature => _model.TargetTemperature;
 
-    internal int LastIndoorRoomId => _lastIndoorRoomId;
+    internal int LastIndoorRoomId {
+      get {
+        lock (_runtimeLock) {
+          return _lastIndoorRoomId;
+        }
+      }
+    }
 
-    internal bool AwaitingInitialRoomAfterLoad => _awaitingInitialRoomAfterLoad;
+    internal bool AwaitingInitialRoomAfterLoad {
+      get {
+        lock (_runtimeLock) {
+          return _awaitingInitialRoomAfterLoad;
+        }
+      }
+    }
 
-    internal bool IsSpawnInitialized => _isSpawnInitialized;
+    internal bool IsSpawnInitialized {
+      get {
+        lock (_runtimeLock) {
+          return _isSpawnInitialized;
+        }
+      }
+    }
 
     internal void SetLastIndoorRoomId(int roomId)
     {
-      _lastIndoorRoomId = roomId;
-      _awaitingInitialRoomAfterLoad = false;
+      lock (_runtimeLock) {
+        _lastIndoorRoomId = roomId;
+        _awaitingInitialRoomAfterLoad = false;
+      }
     }
 
     internal Room? GetCurrentIndoorRoom()
@@ -105,11 +127,12 @@ namespace TempStabilizer.Buildings
     }
 
     /// <summary>
-    /// Initializes component defaults on creation.
+    /// Initializes component defaults and bounds from XML properties.
     /// </summary>
     public override void Initialize(CompProperties props)
     {
       base.Initialize(props);
+      _model.Configure(Props.ToConfig());
       _model.SetTargetTemperature(
         Props.defaultTargetTemperature,
         StabilizationSequence.Next());
@@ -150,39 +173,46 @@ namespace TempStabilizer.Buildings
     {
       base.PostSpawnSetup(respawningAfterLoad);
       _powerTrader = parent.GetComp<CompPowerTrader>();
-      _lastRoomId = -1;
-      _lastThermalTick = Find.TickManager?.TicksGame ?? 0;
-      _isSpawnInitialized = false;
+      RoomStabilizationTracker? tracker =
+        RoomStabilizationTracker.ForMap(parent.Map);
+      _tracker = tracker;
+
+      int currentTick = Find.TickManager?.TicksGame ?? 0;
+      lock (_runtimeLock) {
+        _lastRoomId = -1;
+        _lastThermalTick = currentTick;
+        _isSpawnInitialized = false;
+      }
 
       // Resolve current room before registering so any dirty region rebuild
       // completes for existing units before this unit is tracked.
       Room? indoorRoom = GetCurrentIndoorRoom();
-      RoomStabilizationTracker? tracker =
-        parent.Map?.GetComponent<RoomStabilizationTracker>();
 
       if (respawningAfterLoad) {
         if (indoorRoom != null
           && (parent.Map?.regionAndRoomUpdater?.Enabled ?? true)) {
-          _lastIndoorRoomId = indoorRoom.ID;
-          _awaitingInitialRoomAfterLoad = false;
+          SetLastIndoorRoomId(indoorRoom.ID);
         } else {
-          _lastIndoorRoomId = -1;
-          _awaitingInitialRoomAfterLoad = true;
+          lock (_runtimeLock) {
+            _lastIndoorRoomId = -1;
+            _awaitingInitialRoomAfterLoad = true;
+          }
         }
       } else {
-        _awaitingInitialRoomAfterLoad = false;
         _model.SetTargetTemperature(
           _model.TargetTemperature,
           StabilizationSequence.Next());
         if (indoorRoom != null) {
           tracker?.SyncNewPlacementInRoom(this, indoorRoom);
-          _lastIndoorRoomId = indoorRoom.ID;
+          SetLastIndoorRoomId(indoorRoom.ID);
         } else {
-          _lastIndoorRoomId = -1;
+          SetLastIndoorRoomId(-1);
         }
       }
 
-      _isSpawnInitialized = true;
+      lock (_runtimeLock) {
+        _isSpawnInitialized = true;
+      }
       tracker?.TrackStabilizer(this);
       EvaluateEnvironment(forceImmediate: !respawningAfterLoad);
     }
@@ -192,8 +222,13 @@ namespace TempStabilizer.Buildings
     /// </summary>
     public override void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish)
     {
-      _isSpawnInitialized = false;
-      map?.GetComponent<RoomStabilizationTracker>()?.UntrackStabilizer(this);
+      lock (_runtimeLock) {
+        _isSpawnInitialized = false;
+      }
+      RoomStabilizationTracker? tracker =
+        _tracker ?? RoomStabilizationTracker.ForMap(map);
+      tracker?.UntrackStabilizer(this);
+      _tracker = null;
       base.PostDeSpawn(map, mode);
     }
 
@@ -216,26 +251,38 @@ namespace TempStabilizer.Buildings
     /// <param name="currentTick">Current game tick count.</param>
     public void OnBuildingTick(int currentTick)
     {
-      EvaluateEnvironment(forceImmediate: false);
+      Room? room = EvaluateEnvironmentInternal(
+        forceImmediate: false,
+        out _,
+        out bool isActive,
+        out bool isIndoors,
+        out bool isPowered);
       if (parent == null || !parent.Spawned || parent.Map == null) {
         return;
       }
 
-      bool researched = IsStabilizationResearchFinished;
-      if (_model.IsStabilizationActive(researched)) {
-        Room? room = parent.Position.GetRoom(parent.Map);
-        parent.Map
-          .GetComponent<RoomStabilizationTracker>()
-          ?.EnforceRoomTemperature(room);
-        _lastThermalTick = currentTick;
+      if (isActive) {
+        RoomStabilizationTracker? tracker = ResolveTracker();
+        tracker?.EnforceRoomTemperature(room);
+        lock (_runtimeLock) {
+          _lastThermalTick = currentTick;
+        }
         return;
       }
 
-      if (_model.IsIndoors && _model.IsPowered) {
-        if (currentTick - _lastThermalTick
-          >= TemperatureControlConstants.TicksPerRareTick) {
-          _lastThermalTick = currentTick;
-          ApplyVanillaThermalTick();
+      if (isIndoors && isPowered) {
+        bool shouldRunThermalTick = false;
+        lock (_runtimeLock) {
+          if (currentTick < _lastThermalTick) {
+            _lastThermalTick = currentTick;
+          } else if (currentTick - _lastThermalTick
+            >= TemperatureControlConstants.TicksPerRareTick) {
+            _lastThermalTick = currentTick;
+            shouldRunThermalTick = true;
+          }
+        }
+        if (shouldRunThermalTick) {
+          ApplyVanillaThermalTick(room);
         }
       }
     }
@@ -259,39 +306,12 @@ namespace TempStabilizer.Buildings
     /// </param>
     public void EvaluateEnvironment(bool forceImmediate)
     {
-      if (parent == null || !parent.Spawned || parent.Map == null) {
-        return;
-      }
-
-      bool researched = IsStabilizationResearchFinished;
-      _model.SyncResearchState(researched);
-      _model.SetPowered(_powerTrader == null || _powerTrader.PowerOn);
-
-      Room? room = parent.Position.GetRoom(parent.Map);
-      bool indoors = room != null && !room.UsesOutdoorTemperature;
-      int roomId = indoors ? room!.ID : -1;
-
-      bool roomChanged = indoors != _lastIsIndoors || roomId != _lastRoomId;
-      _lastIsIndoors = indoors;
-      _lastRoomId = roomId;
-
-      _model.SetIndoors(indoors);
-      if (parent is Building_TempStabilizer building) {
-        building.SetDisabledVisual(!indoors);
-      }
-
-      UpdatePowerOutput(researched);
-
-      RoomStabilizationTracker? tracker =
-        parent.Map.GetComponent<RoomStabilizationTracker>();
-      if (tracker != null) {
-        tracker.UpdateAllRoomRegistration(this, indoors ? roomId : null);
-        bool active = _model.IsStabilizationActive(researched);
-        tracker.UpdateRoomRegistration(this, active ? roomId : null);
-        if (active && (roomChanged || forceImmediate)) {
-          tracker.EnforceRoomTemperature(room);
-        }
-      }
+      _ = EvaluateEnvironmentInternal(
+        forceImmediate,
+        out _,
+        out _,
+        out _,
+        out _);
     }
 
     /// <summary>
@@ -301,10 +321,13 @@ namespace TempStabilizer.Buildings
     /// <param name="newTemperature">Clamped target temperature in Celsius.</param>
     public void SetTargetTemperatureFromUI(float newTemperature)
     {
-      float clamped = StabilizationCalculator.ClampTemperature(newTemperature);
+      float clamped = StabilizationCalculator.ClampTemperature(
+        newTemperature,
+        Props.minTargetTemperature,
+        Props.maxTargetTemperature,
+        Props.defaultTargetTemperature);
       Room? indoorRoom = GetCurrentIndoorRoom();
-      RoomStabilizationTracker? tracker =
-        parent?.Map?.GetComponent<RoomStabilizationTracker>();
+      RoomStabilizationTracker? tracker = ResolveTracker();
       if (indoorRoom != null && tracker != null) {
         tracker.ApplyTargetTemperatureToRoom(indoorRoom, clamped, this);
         return;
@@ -352,7 +375,8 @@ namespace TempStabilizer.Buildings
         defaultLabel = "TempStabilizer_StabilizeLabel".Translate(),
         defaultDesc = "TempStabilizer_StabilizeDesc".Translate(),
         icon = StabilizeRoomTempIcon,
-        isActive = () => researched && _model.StabilizationEnabled,
+        isActive = () =>
+          IsStabilizationResearchFinished && _model.StabilizationEnabled,
         toggleAction = ToggleStabilizationFromUI
       };
 
@@ -374,22 +398,86 @@ namespace TempStabilizer.Buildings
         sb.AppendLine(baseInspect);
       }
 
-      string tempStr = _model.TargetTemperature.ToStringTemperature("F0");
+      StabilizerStateSnapshot snap = _model.GetSnapshot();
+      string tempStr = snap.TargetTemperature.ToStringTemperature("F0");
       sb.AppendLine("TempStabilizer_InspectTargetTemp".Translate(tempStr));
 
       bool modeOn =
-        IsStabilizationResearchFinished && _model.StabilizationEnabled;
+        IsStabilizationResearchFinished && snap.StabilizationEnabled;
       string modeLabel =
         (modeOn ? "TempStabilizer_ModeOn" : "TempStabilizer_ModeOff")
           .Translate();
       sb.Append("TempStabilizer_InspectMode".Translate(modeLabel));
 
-      if (!_model.IsIndoors) {
+      if (!snap.IsIndoors) {
         sb.AppendLine();
         sb.Append("TempStabilizer_InspectDisabledOutdoors".Translate());
       }
 
       return sb.ToString().TrimEnd();
+    }
+
+    private Room? EvaluateEnvironmentInternal(
+      bool forceImmediate,
+      out bool researched,
+      out bool isActive,
+      out bool isIndoors,
+      out bool isPowered)
+    {
+      researched = false;
+      isActive = false;
+      isIndoors = false;
+      isPowered = false;
+
+      if (parent == null || !parent.Spawned || parent.Map == null) {
+        return null;
+      }
+
+      researched = IsStabilizationResearchFinished;
+      isPowered = _powerTrader == null || _powerTrader.PowerOn;
+      _model.SyncResearchState(researched);
+      _model.SetPowered(isPowered);
+
+      Room? room = parent.Position.GetRoom(parent.Map);
+      isIndoors = room != null && !room.UsesOutdoorTemperature;
+      int roomId = isIndoors ? room!.ID : -1;
+
+      bool roomChanged;
+      lock (_runtimeLock) {
+        roomChanged = isIndoors != _lastIsIndoors || roomId != _lastRoomId;
+        _lastIsIndoors = isIndoors;
+        _lastRoomId = roomId;
+      }
+
+      _model.SetIndoors(isIndoors);
+      if (parent is Building_TempStabilizer building) {
+        building.SetDisabledVisual(!isIndoors);
+      }
+
+      UpdatePowerOutput(researched);
+
+      isActive = _model.IsStabilizationActive(researched);
+      RoomStabilizationTracker? tracker = ResolveTracker();
+      if (tracker != null) {
+        tracker.UpdateAllRoomRegistration(this, isIndoors ? roomId : null);
+        tracker.UpdateRoomRegistration(this, isActive ? roomId : null);
+        if (isActive && (roomChanged || forceImmediate)) {
+          tracker.EnforceRoomTemperature(room);
+        }
+      }
+
+      return room;
+    }
+
+    private RoomStabilizationTracker? ResolveTracker()
+    {
+      RoomStabilizationTracker? tracker = _tracker;
+      if (tracker != null) {
+        return tracker;
+      }
+      tracker = RoomStabilizationTracker.ForMap(parent?.Map);
+      _tracker = tracker;
+      return tracker;
     }
 
     private void UpdatePowerOutput(bool researched)
@@ -404,20 +492,21 @@ namespace TempStabilizer.Buildings
       }
     }
 
-    private void ApplyVanillaThermalTick()
+    private void ApplyVanillaThermalTick(Room? room)
     {
-      if (parent == null || !parent.Spawned || parent.Map == null) {
-        return;
-      }
-      Room? room = parent.Position.GetRoom(parent.Map);
-      if (room == null || room.UsesOutdoorTemperature) {
+      if (parent == null
+        || !parent.Spawned
+        || parent.Map == null
+        || room == null
+        || room.UsesOutdoorTemperature) {
         return;
       }
 
+      float targetTemp = _model.TargetTemperature;
       float sinkTemp = parent.Map.mapTemperature.OutdoorTemp;
       float energyLimit = StabilizationCalculator.ComputeVanillaRareTickEnergyLimit(
         room.Temperature,
-        _model.TargetTemperature,
+        targetTemp,
         sinkTemp,
         Props.energyPerSecond);
       if (energyLimit == 0f) {
@@ -428,7 +517,7 @@ namespace TempStabilizer.Buildings
         parent.Position,
         parent.Map,
         energyLimit,
-        _model.TargetTemperature);
+        targetTemp);
       if (delta != 0f) {
         room.Temperature += delta;
       }

@@ -9,6 +9,11 @@ namespace TempStabilizer.Core
   public static class StabilizationCalculator
   {
     /// <summary>
+    /// Maximum length allocated on the stack when sanitizing numeric text.
+    /// </summary>
+    private const int StackAllocCharLimit = 256;
+
+    /// <summary>
     /// Clamps a target temperature into the valid [-273, 2000] Celsius range.
     /// </summary>
     /// <param name="value">Input temperature in degrees Celsius.</param>
@@ -18,14 +23,42 @@ namespace TempStabilizer.Core
     /// </returns>
     public static float ClampTemperature(float value)
     {
+      return ClampTemperature(
+        value,
+        TemperatureControlConstants.MinTargetTemperature,
+        TemperatureControlConstants.MaxTargetTemperature,
+        TemperatureControlConstants.DefaultTargetTemperature);
+    }
+
+    /// <summary>
+    /// Clamps a target temperature into the specified bounds.
+    /// </summary>
+    /// <param name="value">Input temperature in degrees Celsius.</param>
+    /// <param name="minTemperature">Minimum allowed temperature.</param>
+    /// <param name="maxTemperature">Maximum allowed temperature.</param>
+    /// <param name="fallbackTemperature">Fallback value returned when <paramref name="value"/> is NaN.</param>
+    /// <returns>Clamped temperature within [<paramref name="minTemperature"/>, <paramref name="maxTemperature"/>].</returns>
+    public static float ClampTemperature(
+      float value,
+      float minTemperature,
+      float maxTemperature,
+      float fallbackTemperature = TemperatureControlConstants.DefaultTargetTemperature)
+    {
+      if (minTemperature > maxTemperature) {
+        (minTemperature, maxTemperature) = (maxTemperature, minTemperature);
+      }
       if (float.IsNaN(value)) {
-        return TemperatureControlConstants.DefaultTargetTemperature;
+        return ClampTemperature(
+          fallbackTemperature,
+          minTemperature,
+          maxTemperature,
+          minTemperature);
       }
-      if (value < TemperatureControlConstants.MinTargetTemperature) {
-        return TemperatureControlConstants.MinTargetTemperature;
+      if (value < minTemperature) {
+        return minTemperature;
       }
-      if (value > TemperatureControlConstants.MaxTargetTemperature) {
-        return TemperatureControlConstants.MaxTargetTemperature;
+      if (value > maxTemperature) {
+        return maxTemperature;
       }
       return value;
     }
@@ -37,11 +70,32 @@ namespace TempStabilizer.Core
     /// <returns>Clamped integer temperature.</returns>
     public static int ClampTemperature(int value)
     {
-      if (value < (int)TemperatureControlConstants.MinTargetTemperature) {
-        return (int)TemperatureControlConstants.MinTargetTemperature;
+      return ClampTemperature(
+        value,
+        (int)TemperatureControlConstants.MinTargetTemperature,
+        (int)TemperatureControlConstants.MaxTargetTemperature);
+    }
+
+    /// <summary>
+    /// Clamps an integer target temperature into the specified bounds.
+    /// </summary>
+    /// <param name="value">Integer temperature in degrees Celsius.</param>
+    /// <param name="minTemperature">Minimum allowed integer temperature.</param>
+    /// <param name="maxTemperature">Maximum allowed integer temperature.</param>
+    /// <returns>Clamped integer temperature.</returns>
+    public static int ClampTemperature(
+      int value,
+      int minTemperature,
+      int maxTemperature)
+    {
+      if (minTemperature > maxTemperature) {
+        (minTemperature, maxTemperature) = (maxTemperature, minTemperature);
       }
-      if (value > (int)TemperatureControlConstants.MaxTargetTemperature) {
-        return (int)TemperatureControlConstants.MaxTargetTemperature;
+      if (value < minTemperature) {
+        return minTemperature;
+      }
+      if (value > maxTemperature) {
+        return maxTemperature;
       }
       return value;
     }
@@ -75,13 +129,7 @@ namespace TempStabilizer.Core
       if (string.IsNullOrEmpty(candidate)) {
         return true;
       }
-      if (candidate == "-") {
-        return true;
-      }
       int start = candidate[0] == '-' ? 1 : 0;
-      if (start == 1 && candidate.Length == 1) {
-        return true;
-      }
       for (int i = start; i < candidate.Length; i++) {
         if (candidate[i] < '0' || candidate[i] > '9') {
           return false;
@@ -92,6 +140,7 @@ namespace TempStabilizer.Core
 
     /// <summary>
     /// Filters an arbitrary string down to valid integer characters.
+    /// Returns the original string without allocating if it is already valid.
     /// </summary>
     /// <param name="raw">Raw input text.</param>
     /// <returns>Sanitized numeric string containing only optional '-' and digits.</returns>
@@ -100,7 +149,13 @@ namespace TempStabilizer.Core
       if (string.IsNullOrEmpty(raw)) {
         return string.Empty;
       }
-      Span<char> buffer = stackalloc char[raw.Length];
+      if (IsValidPartialNumericInput(raw)) {
+        return raw;
+      }
+
+      Span<char> buffer = raw.Length <= StackAllocCharLimit
+        ? stackalloc char[raw.Length]
+        : new char[raw.Length];
       int count = 0;
       for (int i = 0; i < raw.Length; i++) {
         char ch = raw[i];
@@ -119,21 +174,28 @@ namespace TempStabilizer.Core
     /// <param name="currentBuffer">Current text buffer in the dialog.</param>
     /// <param name="fallbackValue">Fallback value if buffer is incomplete.</param>
     /// <param name="delta">Delta to apply.</param>
+    /// <param name="minTemperature">Minimum allowed temperature.</param>
+    /// <param name="maxTemperature">Maximum allowed temperature.</param>
     /// <returns>Clamped integer result.</returns>
     public static int ApplyDialogStep(
       string? currentBuffer,
       int fallbackValue,
-      int delta)
+      int delta,
+      int minTemperature = (int)TemperatureControlConstants.MinTargetTemperature,
+      int maxTemperature = (int)TemperatureControlConstants.MaxTargetTemperature)
     {
+      if (minTemperature > maxTemperature) {
+        (minTemperature, maxTemperature) = (maxTemperature, minTemperature);
+      }
       int baseValue = TryParseTemperatureInput(currentBuffer, out int parsed)
         ? parsed
-        : ClampTemperature(fallbackValue);
+        : ClampTemperature(fallbackValue, minTemperature, maxTemperature);
       long sum = (long)baseValue + delta;
-      if (sum < (long)TemperatureControlConstants.MinTargetTemperature) {
-        return (int)TemperatureControlConstants.MinTargetTemperature;
+      if (sum < minTemperature) {
+        return minTemperature;
       }
-      if (sum > (long)TemperatureControlConstants.MaxTargetTemperature) {
-        return (int)TemperatureControlConstants.MaxTargetTemperature;
+      if (sum > maxTemperature) {
+        return maxTemperature;
       }
       return (int)sum;
     }
@@ -144,19 +206,23 @@ namespace TempStabilizer.Core
     /// <param name="isIndoors">Whether the unit is currently indoors.</param>
     /// <param name="stabilizationEnabled">Whether stabilization toggle is ON.</param>
     /// <param name="researchFinished">Whether stabilization research is completed.</param>
-    /// <returns>Power consumption in watts (0, 50, or 1500).</returns>
+    /// <param name="basePowerConsumption">Power draw in watts when stabilization is OFF.</param>
+    /// <param name="stabilizationPowerConsumption">Power draw in watts when stabilization is ON.</param>
+    /// <returns>Power consumption in watts (0 when outdoors, otherwise configured base or stabilization draw).</returns>
     public static float ComputePowerConsumptionWatts(
       bool isIndoors,
       bool stabilizationEnabled,
-      bool researchFinished)
+      bool researchFinished,
+      float basePowerConsumption = TemperatureControlConstants.BasePowerConsumption,
+      float stabilizationPowerConsumption = TemperatureControlConstants.StabilizationPowerConsumption)
     {
       if (!isIndoors) {
         return 0f;
       }
       if (researchFinished && stabilizationEnabled) {
-        return TemperatureControlConstants.StabilizationPowerConsumption;
+        return stabilizationPowerConsumption;
       }
-      return TemperatureControlConstants.BasePowerConsumption;
+      return basePowerConsumption;
     }
 
     /// <summary>

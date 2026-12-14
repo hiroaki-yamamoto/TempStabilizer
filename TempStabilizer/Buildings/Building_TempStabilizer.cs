@@ -10,6 +10,7 @@ namespace TempStabilizer.Buildings
   /// </summary>
   public class Building_TempStabilizer : Building
   {
+    private readonly object _visualLock = new object();
     private CompTempStabilizer? _comp;
     private Graphic? _disabledGraphic;
     private bool _isDisabledVisual;
@@ -19,7 +20,7 @@ namespace TempStabilizer.Buildings
     /// Gets the active graphic, switching to the disabled texture when outdoors.
     /// </summary>
     public override Graphic Graphic =>
-      _isDisabledVisual && TryGetDisabledGraphic() is Graphic disabled
+      Volatile.Read(ref _isDisabledVisual) && TryGetDisabledGraphic() is Graphic disabled
         ? disabled
         : base.Graphic;
 
@@ -29,6 +30,7 @@ namespace TempStabilizer.Buildings
     public override void SpawnSetup(Map map, bool respawningAfterLoad)
     {
       _comp = GetComp<CompTempStabilizer>();
+      Volatile.Write(ref _lastProcessedTick, -1);
       base.SpawnSetup(map, respawningAfterLoad);
     }
 
@@ -38,7 +40,9 @@ namespace TempStabilizer.Buildings
     public override void Notify_ColorChanged()
     {
       base.Notify_ColorChanged();
-      _disabledGraphic = null;
+      lock (_visualLock) {
+        _disabledGraphic = null;
+      }
       if (Spawned && Map != null) {
         DirtyMapMesh(Map);
       }
@@ -50,11 +54,14 @@ namespace TempStabilizer.Buildings
     /// <param name="disabled"><c>true</c> to display the disabled texture.</param>
     public void SetDisabledVisual(bool disabled)
     {
-      if (_isDisabledVisual == disabled) {
-        return;
+      bool changed;
+      lock (_visualLock) {
+        changed = _isDisabledVisual != disabled;
+        if (changed) {
+          _isDisabledVisual = disabled;
+        }
       }
-      _isDisabledVisual = disabled;
-      if (Spawned && Map != null) {
+      if (changed && Spawned && Map != null) {
         DirtyMapMesh(Map);
       }
     }
@@ -81,29 +88,30 @@ namespace TempStabilizer.Buildings
     private void ProcessTickOnce()
     {
       int currentTick = Find.TickManager?.TicksGame ?? 0;
-      if (_lastProcessedTick == currentTick) {
+      if (Interlocked.Exchange(ref _lastProcessedTick, currentTick) == currentTick) {
         return;
       }
-      _lastProcessedTick = currentTick;
-      _comp ??= GetComp<CompTempStabilizer>();
-      _comp?.OnBuildingTick(currentTick);
+      CompTempStabilizer? comp = _comp ?? (_comp = GetComp<CompTempStabilizer>());
+      comp?.OnBuildingTick(currentTick);
     }
 
     private Graphic? TryGetDisabledGraphic()
     {
-      if (_disabledGraphic != null) {
-        return _disabledGraphic;
+      lock (_visualLock) {
+        if (_disabledGraphic != null) {
+          return _disabledGraphic;
+        }
       }
 
-      _comp ??= GetComp<CompTempStabilizer>();
-      string? disabledPath = _comp?.Props.disabledTexPath;
+      CompTempStabilizer? comp = _comp ?? (_comp = GetComp<CompTempStabilizer>());
+      string? disabledPath = comp?.Props.disabledTexPath;
       if (string.IsNullOrEmpty(disabledPath) || def.graphicData == null) {
         return null;
       }
 
       Shader shader = def.graphicData.shaderType?.Shader
         ?? ShaderTypeDefOf.CutoutComplex.Shader;
-      _disabledGraphic = GraphicDatabase.Get<Graphic_Multi>(
+      Graphic resolved = GraphicDatabase.Get<Graphic_Multi>(
         disabledPath,
         shader,
         def.graphicData.drawSize,
@@ -111,7 +119,11 @@ namespace TempStabilizer.Buildings
         DrawColorTwo,
         def.graphicData,
         null);
-      return _disabledGraphic;
+
+      lock (_visualLock) {
+        _disabledGraphic ??= resolved;
+        return _disabledGraphic;
+      }
     }
   }
 }
