@@ -64,8 +64,8 @@ Use the **Room temperature stabilization** toggle gizmo on any built stabilizer 
 Click the **Set room temperature** gizmo to open the **Set Temperature** dialog (vanilla `-10` / `-1` / `+1` / `+10` gizmos are intentionally omitted):
 
 - **Range:** `-273°C` to `2000°C` (default: `21°C`, integer values only)
-- **Controls:** `[-10]`, `[-1]`, `[+1]`, `[+10]` step buttons, editable numeric field, `Reset` (reverts to `21°C` without closing), and `Close` (commits changes and closes)
-- **Forced Pause:** The game remains paused while the dialog is open and cannot be dismissed via `Esc`, `Enter`, or clicking outside—click **Close** to confirm and resume.
+- **Controls:** `[-10]`, `[-1]`, `[+1]`, `[+10]` step buttons, editable numeric field, `Reset` (reverts to `21°C` without closing), `Apply` (commits changes and closes), and a top-right `X` button (closes without applying changes)
+- **Forced Pause:** The game remains paused while the dialog is open and cannot be dismissed via `Enter` or clicking outside. Pressing `Esc` or clicking the top-right `X` button closes the dialog without applying changes; click **Apply** to confirm and resume.
 
 ### 3. Multi-Unit Sync & Room Changes
 

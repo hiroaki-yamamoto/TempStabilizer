@@ -171,5 +171,33 @@ namespace TempStabilizer.Tests
       Assert.NotNull(root.Element("TempStabilizer_ResetLetterText"));
       Assert.NotNull(root.Element("TempStabilizer_ResetLetterBuildingEntry"));
     }
+
+    [Theory]
+    [InlineData("English", "Apply")]
+    [InlineData("Japanese", "適用")]
+    [InlineData("ChineseTraditional", "套用")]
+    public void KeyedTranslations_ContainSetTemperatureDialogApplyKey(
+      string language,
+      string expectedApplyLabel)
+    {
+      _ = LoadBuildingDefs(out string modRoot);
+      string keysPath = Path.Combine(
+        modRoot,
+        "Languages",
+        language,
+        "Keyed",
+        "TempStabilizer_Keys.xml");
+      Assert.True(File.Exists(keysPath), $"Missing keys file: {keysPath}");
+
+      XDocument doc = XDocument.Load(keysPath);
+      XElement root = doc.Root!;
+      Assert.NotNull(root.Element("TempStabilizer_DialogTitle"));
+      Assert.NotNull(root.Element("TempStabilizer_DialogReset"));
+      Assert.Null(root.Element("TempStabilizer_DialogClose"));
+
+      XElement? applyElement = root.Element("TempStabilizer_DialogApply");
+      Assert.NotNull(applyElement);
+      Assert.Equal(expectedApplyLabel, applyElement.Value);
+    }
   }
 }

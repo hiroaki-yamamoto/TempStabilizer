@@ -139,7 +139,7 @@ namespace TempStabilizer.Core
     }
 
     /// <summary>
-    /// Confirms and clamps the current value for committing on Close.
+    /// Confirms and clamps the current value for committing on Apply.
     /// </summary>
     /// <returns>Clamped target temperature in the configured range.</returns>
     public float Confirm()

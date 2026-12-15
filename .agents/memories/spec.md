@@ -156,7 +156,7 @@ Language files reside under `Languages/` at the mod root so translations are sha
 All files must be UTF-8 encoded XML (`<?xml version="1.0" encoding="utf-8"?>` with `<LanguageData>` root):
 - **Placement Failure Messages:** Indoor-only placement error (`TempStabilizer_MustBeIndoors`), same-layer duplicate-in-cell placement error (`TempStabilizer_AlreadyInCell`).
 - **Gizmo Labels & Descriptions:** `Set room temperature`, `Room temperature stabilization`, disabled reason (`Requires research: Temperature Stabilization`).
-- **Dialog UI Labels (`Set Temperature`):** Title (`Set Temperature`), `<Close>`, `<Reset>`.
+- **Dialog UI Labels (`Set Temperature`):** Title (`Set Temperature`), `<Apply>`, `<Reset>`.
 - **Inspect Pane Status Strings:** Current target temperature (`F0`), stabilization mode (`ON` / `OFF`), and outdoor disabled notice (`Disabled: Room is exposed to outdoors`); unpowered status is reported by vanilla `CompPowerTrader`.
 - **Region Change Reset Letter:** Alert title (`TempStabilizer_ResetLetterLabel`), body explaining the room-change reset to `{0}` (`TempStabilizer_ResetLetterText`), and per-building entry formatting label and coordinates (`TempStabilizer_ResetLetterBuildingEntry`).
 
@@ -388,7 +388,7 @@ In addition to standard vanilla building Gizmos (e.g., Deconstruct, Build Copy, 
 - **Label:** `Set room temperature` (localized via Keyed XML)
 - **Description:** Explains opening the Set Temperature dialog to configure the target room temperature.
 - **Icon:** `UI/Commands/SetRoomTemp`
-- **Action:** Opens `Dialog_SetRoomTemperature` (`onlyOneOfTypeAllowed = true`) bound to the inspected building and all currently selected `CompTempStabilizer` instances; confirming on `<Close>` updates all selected stabilizers and synchronizes every stabilizer sharing each target's indoor room (deduplicating repeated room IDs).
+- **Action:** Opens `Dialog_SetRoomTemperature` (`onlyOneOfTypeAllowed = true`) bound to the inspected building and all currently selected `CompTempStabilizer` instances; confirming on `<Apply>` updates all selected stabilizers and synchronizes every stabilizer sharing each target's indoor room (deduplicating repeated room IDs), while dismissing via the top-right `X` button or `Esc` closes without applying changes.
 
 ### 7.2 Room Temperature Stabilization (`Command_Toggle`)
 - **Type:** Toggle Gizmo (`Command_Toggle`)
@@ -415,13 +415,13 @@ In addition to standard vanilla building Gizmos (e.g., Deconstruct, Build Copy, 
 Exact component layout matching `req.md`:
 
 ```text
-Set Temperature
+Set Temperature                   [X]
 
 [-10][-1] |21| [+1][+10]
-    <Close> <Reset>
+    <Apply> <Reset>
 ```
 
-- Title header: `Set Temperature`
+- Title header: `Set Temperature` (with top-right `[X]` close button)
 - Middle row (horizontally aligned):
   - Button `[-10]`
   - Button `[-1]`
@@ -429,36 +429,38 @@ Set Temperature
   - Button `[+1]`
   - Button `[+10]`
 - Bottom row (horizontally centered):
-  - Button `<Close>`
+  - Button `<Apply>`
   - Button `<Reset>`
 
 ### 8.2 Behavioral Rules & Window Flags
 1. **Forced Pause Invariant & Window Configuration:**
    - Fixed initial size `360 x 168`, `draggable = true`, `onlyOneOfTypeAllowed = true`, `doCloseButton = false`.
-   - While the dialog is open, the game **must remain forcibly paused** until the `<Close>` button is clicked:
+   - While the dialog is open, the game **must remain forcibly paused** until `<Apply>` is clicked or the dialog is cancelled via `Esc` or the top-right `X` button:
      - `forcePause = true;`
      - `absorbInputAroundWindow = true;`
      - `closeOnClickedOutside = false;`
-     - `closeOnCancel = false;` plus empty `OnCancelKeyPressed()` override (prevents `Esc` from bypassing `<Close>`)
-     - `closeOnAccept = false;` plus empty `OnAcceptKeyPressed()` override (prevents `Enter` from closing without explicit `<Close>`)
-     - `doCloseX = false;` (hide the top-right `X` button so `<Close>` is the sole exit path)
+     - `closeOnCancel = true;` (allows `Esc` to close the dialog without applying changes)
+     - `closeOnAccept = false;` plus empty `OnAcceptKeyPressed()` override (prevents `Enter` from closing without explicit `<Apply>`)
+     - `doCloseX = true;` (shows the top-right `X` button, which closes the dialog without applying changes)
 2. **Numeric Input Field:**
    - Rendered via `Widgets.TextField` backed by `SetTemperatureDialogModel`, initialized with the primary building's `TemperatureControlConfig`.
    - Accepts **only integer numeric characters** (ASCII digits `0-9` and optional leading `-`); non-numeric characters are filtered out immediately via `StabilizationCalculator.SanitizeNumericInput`.
    - **Bounds:** Minimum `-273`, Maximum `2000`.
    - **Default Value:** `21` (matching vanilla `CompProperties_TempControl.defaultTargetTemperature`).
-   - Direct typing updates the dialog buffer and records valid parsed values as fallback; out-of-range values are clamped to `[-273, 2000]` on step button clicks and on `<Close>`. Empty or `"-"` input falls back to the last valid temperature.
+   - Direct typing updates the dialog buffer and records valid parsed values as fallback; out-of-range values are clamped to `[-273, 2000]` on step button clicks and on `<Apply>`. Empty or `"-"` input falls back to the last valid temperature.
 3. **Adjustment Buttons (`-10`, `-1`, `+1`, `+10`):**
    - Clicking a button parses the current buffer (falling back to the last valid temperature if temporarily empty or `"-"`), adds the button delta (`-10`, `-1`, `+1`, `+10`), clamps to `[-273, 2000]`, and updates both the fallback value and text buffer string.
 4. **`<Reset>` Button:**
    - Resets the dialog's fallback value and text buffer to the configured default temperature (`21`).
    - **Must NOT close the dialog.**
    - Does not unpause the game.
-5. **`<Close>` Button:**
+5. **`<Apply>` Button:**
    - Validates and clamps the input field value to `[-273, 2000]`.
    - Commits the confirmed temperature to all selected building(s) and synchronizes all other stabilizers sharing the same indoor room(s) (skipping duplicate room updates).
    - If Stabilization is `ON`, indoors, and powered, immediately sets `room.Temperature = targetTemperature`.
    - Closes the dialog (`Close()`), releasing `forcePause`.
+6. **Cancel Actions (`X` Button / `Esc` Key):**
+   - Clicking the top-right `X` button or pressing `Esc` closes the dialog (`Close()`), releasing `forcePause`, **without** committing or applying any changes to the target stabilizers.
 
 ---
 
@@ -495,7 +497,7 @@ Per project coding rules (`general/SKILL.md` and `refactoring/SKILL.md`):
   - Wall destruction causing outdoor exposure -> immediate operation stop (`0W`) & disabled texture switch; wall reconstruction -> operation resume, normal texture switch, immediate temperature transition.
   - Same-room placement and UI temperature updates synchronize all stabilizers in the same indoor room.
   - Wall destruction/construction merging rooms with multiple stabilizers -> target temperatures reset to `21°C` and `ThreatSmall` letter sent with affected building coordinates and jump-to targets.
-  - Absence of vanilla `-10/-1/+1/+10` Gizmos; forced pause during dialog open until `<Close>`.
+  - Absence of vanilla `-10/-1/+1/+10` Gizmos; forced pause during dialog open until `<Apply>`, `Esc`, or `X`, with `Esc` and `X` discarding edits.
 
 ---
 
@@ -508,5 +510,5 @@ Per project coding rules (`general/SKILL.md` and `refactoring/SKILL.md`):
 5. Stabilization `OFF` consumes `50W` and heats/cools at vanilla heater/cooler rates; stabilization `ON` consumes `1500W`, transitions room temperature immediately, and holds it constant while operational.
 6. Room exposure to outdoors halts operation (`0W`) and switches to the disabled texture; returning indoors resumes operation and restores the normal texture.
 7. Multiple stabilizers in the same indoor room stay synchronized on new placement and UI edits; if a region/room topology change brings multiple stabilizers together from different rooms, from outdoors into an occupied room, or with mismatched targets, all units in that room reset to `21°C` and the player receives a `ThreatSmall` letter listing the affected buildings and coordinates.
-8. `Set Temperature` dialog enforces forced pause until `<Close>`, validates integer numeric input in `[-273, 2000]` (default `21`), supports `[-10]`, `[-1]`, `[+1]`, `[+10]`, `<Reset>` (without closing), and `<Close>` (confirming and synchronizing temperature across the room).
+8. `Set Temperature` dialog enforces forced pause until `<Apply>`, `Esc`, or `X`, validates integer numeric input in `[-273, 2000]` (default `21`), supports `[-10]`, `[-1]`, `[+1]`, `[+10]`, `<Reset>` (without closing), `<Apply>` (confirming and synchronizing temperature across the room), and `X` / `Esc` (closing without applying changes).
 9. Textures and language definitions are stored under `Textures/` and `Languages/` at the mod root (loaded via `LoadFolders.xml` with `<li>/</li>`) and shared across versions; English (`English`, default), Taiwanese Traditional Chinese (`ChineseTraditional`), and Japanese (`Japanese`) translations are fully provided via `Keyed` and `DefInjected` XML files.

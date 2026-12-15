@@ -13,7 +13,7 @@
 
   <!-- Set Temperature Dialog -->
   <TempStabilizer_DialogTitle>温度設定</TempStabilizer_DialogTitle>
-  <TempStabilizer_DialogClose>閉じる</TempStabilizer_DialogClose>
+  <TempStabilizer_DialogApply>適用</TempStabilizer_DialogApply>
   <TempStabilizer_DialogReset>リセット</TempStabilizer_DialogReset>
 
   <!-- Inspect Pane -->

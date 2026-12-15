@@ -13,7 +13,7 @@
 
   <!-- Set Temperature Dialog -->
   <TempStabilizer_DialogTitle>Set Temperature</TempStabilizer_DialogTitle>
-  <TempStabilizer_DialogClose>Close</TempStabilizer_DialogClose>
+  <TempStabilizer_DialogApply>Apply</TempStabilizer_DialogApply>
   <TempStabilizer_DialogReset>Reset</TempStabilizer_DialogReset>
 
   <!-- Inspect Pane -->

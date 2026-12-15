@@ -7,7 +7,7 @@ namespace TempStabilizer.UI
 {
   /// <summary>
   /// Modal dialog for setting a room's target temperature while keeping the
-  /// game forcibly paused until the Close button is clicked.
+  /// game forcibly paused until applied or dismissed.
   /// </summary>
   public sealed class Dialog_SetRoomTemperature : Window
   {
@@ -37,9 +37,9 @@ namespace TempStabilizer.UI
       forcePause = true;
       absorbInputAroundWindow = true;
       closeOnClickedOutside = false;
-      closeOnCancel = false;
+      closeOnCancel = true;
       closeOnAccept = false;
-      doCloseX = false;
+      doCloseX = true;
       doCloseButton = false;
       draggable = true;
       onlyOneOfTypeAllowed = true;
@@ -51,21 +51,14 @@ namespace TempStabilizer.UI
     public override Vector2 InitialSize => new Vector2(360f, 168f);
 
     /// <summary>
-    /// Suppresses Cancel/Esc closing so only the Close button exits and unpauses.
-    /// </summary>
-    public override void OnCancelKeyPressed()
-    {
-    }
-
-    /// <summary>
-    /// Suppresses Accept/Enter closing so only the Close button confirms and exits.
+    /// Suppresses Accept/Enter closing so Enter does not bypass Apply or cancel.
     /// </summary>
     public override void OnAcceptKeyPressed()
     {
     }
 
     /// <summary>
-    /// Renders the Set Temperature title, step/input row, and Close/Reset row.
+    /// Renders the Set Temperature title, step/input row, and Apply/Reset row.
     /// </summary>
     /// <param name="inRect">Available inner window rectangle.</param>
     public override void DoWindowContents(Rect inRect)
@@ -124,7 +117,7 @@ namespace TempStabilizer.UI
 
       if (Widgets.ButtonText(
           new Rect(bottomX, bottomY, ActionButtonWidth, RowHeight),
-          "TempStabilizer_DialogClose".Translate())) {
+          "TempStabilizer_DialogApply".Translate())) {
         ConfirmAndClose();
       }
 

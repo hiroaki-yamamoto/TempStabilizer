@@ -47,10 +47,10 @@ This project aims to create a building mod for RimWorld that achieves temporal u
 The temperature setting dialog presents the following components to the user. `[]` denotes a button, `||` denotes a text input field, and `<>` denotes a centered button.
 
 ```
-Set Temperature
+Set Temperature                   [X]
 
 [-10][-1] |21| [+1][+10]
-    <Close> <Reset>
+    <Apply> <Reset>
 ```
 
 # Functional Requirements
@@ -92,11 +92,13 @@ Set Temperature
     - In this state, the default value is ON.
 
 ## Set Room Temperature Dialog
-- While the dialog is open, the game is forcibly paused, and this state is maintained until the Close button is clicked (`Esc`, `Enter`, clicking outside, and the window `X` button cannot dismiss the dialog).
+- While the dialog is open, the game is forcibly paused until the dialog is applied or dismissed (`Enter` and clicking outside cannot dismiss the dialog).
+- A close (`X`) button is shown in the top-right corner of the dialog, and pressing `Esc` closes the dialog.
+  - Closing the dialog via the `X` button or `Esc` discards any edited value and does **not** apply the modified target temperature.
 - The input field accepts only integer numeric values (digits and an optional leading `-`) and is editable; non-numeric characters are filtered out while typing.
   - Minimum value is -273, maximum value is 2,000, and the default value is the default temperature used by vanilla cooling/heating devices (21℃).
-  - Out-of-range values are clamped to `[-273, 2000]` when clicking step buttons or Close; if the field is empty or incomplete (`-`), the last valid temperature is used as a fallback.
+  - Out-of-range values are clamped to `[-273, 2000]` when clicking step buttons or Apply; if the field is empty or incomplete (`-`), the last valid temperature is used as a fallback.
   - Clicking the buttons on either side increases or decreases the value by the amount displayed on the button.
-- Clicking the Close button confirms the target temperature for all selected stabilizers and synchronizes it to all other stabilizers in the same indoor room(s).
+- Clicking the Apply button confirms the target temperature for all selected stabilizers and synchronizes it to all other stabilizers in the same indoor room(s), then closes the dialog.
 - Clicking the Reset button reverts the target temperature to the default value.
   - The Reset button is not a Close button.
